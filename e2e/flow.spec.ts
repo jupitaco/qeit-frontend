@@ -29,7 +29,7 @@ const signIn = async (page: Page, email: string) => {
 };
 const shot = (page: Page, name: string) => page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
 const axe = async (page: Page, name: string) => {
-  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const serious = result.violations.filter((v) => ["serious", "critical"].includes(v.impact ?? ""));
   writeFileSync(`${shots}/axe-${name}.json`, JSON.stringify(serious.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 3).map((n) => n.target) })), null, 2));
   expect(serious, `${name}: ${serious.map((v) => v.id).join(", ")}`).toEqual([]);
