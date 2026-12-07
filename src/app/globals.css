@@ -1,0 +1,290 @@
+/* Fonts ship with the app, so it renders the same wherever it is hosted. */
+@import "@fontsource-variable/manrope";
+@import "@fontsource/dm-mono/500.css";
+@import "@fontsource-variable/source-serif-4/opsz.css";
+@import "tailwindcss";
+
+@theme {
+  /* Manatzy kit type: Manrope throughout; the serif stays for the QEIT wordmark. */
+  --font-sans: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-medium: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-semi: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, monospace;
+  --font-display: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+
+  /* IQAS palette (retained) mapped onto Manatzy semantic roles. */
+  --color-canvas: #f7f8fb;
+  --color-ink: #141c38;
+  --color-muted: #5f6684;
+  /* Placeholder text: lighter than muted, still 4.5:1 on white. */
+  --color-placeholder: #6c7390;
+  --color-faint: #8a90a6;
+  --color-line: #dee0e5;
+  /* Kit outline-button and checkbox border, a step darker than the line colour. */
+  --color-line-strong: #d4d6dc;
+  --color-subtle: #f4f5f7;
+  --color-primary: #172861;
+  --color-primary-hover: #101d47;
+  --color-primary-soft: #e7e9f0;
+  --color-danger: #b8563f;
+  --color-danger-soft: #fbf1ee;
+  --color-iqas-navy: #101c34;
+  --color-iqas-deep: #0a1426;
+  --color-iqas-amber: #f2a51e;
+  --color-iqas-amber-deep: #b8740a;
+
+  --radius-control: 12px;
+  --radius-inner: 10px;
+  --shadow-card: 0 1px 2px rgba(20, 28, 56, 0.04);
+  --shadow-press: inset 0 -2px 0 0 rgba(0, 0, 0, 0.05);
+  --shadow-tab: 0 2px 4px rgba(20, 28, 56, 0.06);
+  --shadow-float: 0 18px 40px rgba(16, 28, 52, 0.16);
+}
+
+@layer base {
+  html {
+    background: #f7f8fb;
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    color: #141c38;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-medium);
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  button,
+  select {
+    cursor: pointer;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible,
+  [role="tab"]:focus-visible {
+    outline: 2px solid #f2a51e;
+    outline-offset: 2px;
+  }
+
+  /* Containers that take focus for screen readers (the page, dialogs) need no ring. */
+  main[tabindex="-1"]:focus-visible,
+  [role="dialog"][tabindex="-1"]:focus-visible,
+  section[tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+}
+
+/* The --font-medium and --font-semi theme keys take over these class names, so the
+   weight is set here as well. */
+@layer utilities {
+  .font-medium {
+    font-family: var(--font-medium);
+    font-weight: 500;
+  }
+
+  .font-semibold,
+  .font-bold,
+  .font-semi {
+    font-family: var(--font-semi);
+    font-weight: 600;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-in {
+  /* backwards, not both: a transform left in place would trap fixed modals inside. */
+  animation: rise 240ms ease-out backwards;
+}
+
+.animate-pop {
+  animation: pop 200ms ease-out both;
+}
+
+::selection {
+  background: #fbe3b4;
+  color: #121d3f;
+}
+
+/* Kit select chevron for native selects that are not wrapped by <Select>. */
+select:not([class*="appearance-none"]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23141c38' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  padding-right: 2.25rem;
+}
+
+/*
+ * Kit data table. Unlayered on purpose so it wins over the per-table utility
+ * classes: grey 40px header row, 14px regular muted headings, a divider between
+ * every cell, 40px body rows with 14px text.
+ */
+body table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+
+#root thead th {
+  height: 40px;
+  padding: 8px 12px;
+  background: var(--color-subtle);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+#root tbody td {
+  height: 40px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+#root tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+#root thead th + th,
+#root tbody td + td,
+#root tfoot td + td {
+  border-left: 1px solid var(--color-line);
+}
+
+#root thead tr,
+#root tbody tr {
+  border: 0;
+}
+
+@layer base {
+  tbody tr {
+    transition: background-color 120ms ease;
+  }
+
+  tbody tr:hover {
+    background: #fafbfc;
+  }
+}
+
+/* People who ask their system for less motion get none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Tables on phones (FB-QEIT-06): below 640px every table stacks into one card per row, each
+ * value labelled with its column, instead of scrolling sideways. Labels come from the header
+ * (stackTables in main.tsx); the header itself stays for screen readers.
+ */
+@media (max-width: 639px) {
+  table.stack-mobile {
+    min-width: 0 !important;
+  }
+  table.stack-mobile thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  table.stack-mobile tbody,
+  table.stack-mobile tr {
+    display: block;
+  }
+  table.stack-mobile tr {
+    border-bottom: 1px solid var(--color-line, #e3e4e8);
+    padding: 10px 14px;
+  }
+  body table.stack-mobile td,
+  body table.stack-mobile th[scope="row"] {
+    display: block;
+    height: auto;
+    padding: 4px 0 !important;
+    border: 0 !important;
+    text-align: left !important;
+    white-space: normal !important;
+  }
+  table.stack-mobile td[data-label]::before,
+  table.stack-mobile th[scope="row"][data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--color-muted, #5f6684);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  table.stack-mobile td:empty {
+    display: none;
+  }
+  table.stack-mobile td[data-label=""]::before {
+    content: none;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 60;
+  background: white;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+}
