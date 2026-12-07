@@ -9,6 +9,7 @@ import { ErrorBox, Loading } from "@/components/common";
 import { api, type User } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
+import { rememberLanguage } from "@/lib/language";
 
 export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
@@ -28,7 +29,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
     setError(null);
     try {
       const me = await api<{ user: User; permissions: string[] }>(`/invitations/${encodeURIComponent(token)}/accept`, { body: { password } });
-      document.cookie = `qeit_lang=${me.user.language}; path=/; max-age=31536000; samesite=lax`;
+      rememberLanguage(me.user.language);
       signIn(me.user, me.permissions);
       router.replace("/");
       router.refresh();

@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { LanguageSwitch } from "./language-switch";
+import { LOGO_SRC } from "@/lib/assets";
 
 /** The frame around sign-in and invitation screens: QEIT branding on the left, the form on the right. */
 export function AuthFrame({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_520px]">
       <div className="hidden flex-col justify-between bg-iqas-navy p-10 text-white lg:flex">
-        <img src="/qeit-logo.png" alt="Project IQAS" className="h-12 w-auto self-start" />
+        <img src={LOGO_SRC} alt="Project IQAS" className="h-12 w-auto self-start" />
         <div>
           <p className="font-display text-4xl font-semibold">QEIT</p>
           <p className="mt-2 max-w-md text-lg leading-7 text-white/75">Quality Evaluation and Improvement Tool</p>
@@ -16,7 +17,7 @@ export function AuthFrame({ title, intro, children }: { title: string; intro?: R
       </div>
       <main id="main" className="flex flex-col justify-center px-6 py-10 sm:px-12">
         <div className="mb-8 flex items-center justify-between">
-          <img src="/qeit-logo.png" alt="Project IQAS" className="h-9 w-auto rounded bg-iqas-navy p-1 lg:hidden" />
+          <img src={LOGO_SRC} alt="Project IQAS" className="h-9 w-auto rounded bg-iqas-navy p-1 lg:hidden" />
           <span className="lg:hidden" />
           <LanguageSwitch />
         </div>

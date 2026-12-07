@@ -421,7 +421,8 @@
       "changed-online-since-export": "modifiée en ligne depuis la création du classeur",
       "already-approved": "déjà approuvée",
       "changed-during-import": "modifiée pendant l'import"
-    }
+    },
+    "demoNote": "Dans cette démonstration, les exports et le classeur hors ligne sont désactivés : ils sont produits sur le serveur d'un QEIT installé. Tout le reste fonctionne comme une fois installé."
   },
   "team": {
     "title": "Responsables de dimension",

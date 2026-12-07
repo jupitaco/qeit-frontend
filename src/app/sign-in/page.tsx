@@ -8,6 +8,7 @@ import { Button, Field, Input } from "@/components/ui";
 import { ErrorBox } from "@/components/common";
 import { api, type User } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { rememberLanguage } from "@/lib/language";
 
 function SignInForm() {
   const t = useTranslations("auth");
@@ -24,7 +25,7 @@ function SignInForm() {
     setError(null);
     try {
       const me = await api<{ user: User; permissions: string[] }>("/auth/sign-in", { body: { email, password } });
-      document.cookie = `qeit_lang=${me.user.language}; path=/; max-age=31536000; samesite=lax`;
+      rememberLanguage(me.user.language);
       signIn(me.user, me.permissions);
       router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
       router.refresh();

@@ -7,6 +7,7 @@ import { ClipboardList, LayoutDashboard, LogOut, ScrollText, Settings, Users } f
 import { LanguageSwitch } from "@/components/language-switch";
 import { Loading } from "@/components/common";
 import { api } from "@/lib/api";
+import { LOGO_SRC } from "@/lib/assets";
 import { useSession } from "@/lib/session";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -40,7 +41,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <header className="bg-iqas-navy text-white">
         <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-4 px-4 md:px-8">
           <Link href="/" className="flex items-center gap-3">
-            <img src="/qeit-logo.png" alt="Project IQAS" className="h-8 w-auto" />
+            <img src={LOGO_SRC} alt="Project IQAS" className="h-8 w-auto" />
             <span className="h-6 w-px bg-white/15" aria-hidden />
             <span className="font-display text-base font-semibold">QEIT</span>
           </Link>

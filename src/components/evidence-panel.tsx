@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Bot, Download, FileText, Link2, RefreshCw, Trash2, Upload } from "lucide-react";
 import { Badge, Button, Checkbox, Field, Input, Section, Select, Textarea } from "./ui";
 import { ErrorBox, StatusBadge } from "./common";
-import { api, fileUrl, EVIDENCE_CLASSES, type EvidenceClass } from "@/lib/api";
+import { api, fileUrl, isDemo, EVIDENCE_CLASSES, type EvidenceClass } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 
@@ -116,7 +116,7 @@ export function EvidencePanel({ assessmentId, criterionId, canWrite, defaultClas
                   </div>
                 </div>
                 <div className="flex shrink-0 gap-1">
-                  {e.kind === "file" && (
+                  {e.kind === "file" && !isDemo() && (
                     <a href={fileUrl(`/evidence/${e.id}/file`)} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-subtle" aria-label={`${tApp("download")} ${e.fileName}`}>
                       <Download size={15} />
                     </a>

@@ -1,0 +1,27 @@
+{
+  "name": "qeit-browser-demo",
+  "private": true,
+  "type": "module",
+  "description": "QEIT running entirely in the browser: the real screens and the real server code, on an in-browser PostgreSQL, with sample data.",
+  "scripts": {
+    "build": "vite build && node scripts/finish.mjs && node scripts/snapshot.mjs",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.2",
+    "@noble/hashes": "^2.0.0",
+    "drizzle-orm": "0.45.4",
+    "exceljs": "4.4.0",
+    "lucide-react": "0.546.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "use-intl": "4.15.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "tailwindcss": "^4.1.0",
+    "vite": "^7.0.0"
+  }
+}

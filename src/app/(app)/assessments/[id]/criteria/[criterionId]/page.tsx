@@ -425,7 +425,7 @@ export default function CriterionPage({ params }: { params: Promise<{ id: string
           {entry?.scored && <p className="mt-2"><Badge>{t("confidence", { grade: entry.confidence ?? entry.scored.confidence })}</Badge></p>}
         </Section>
 
-        {can("review.decide") && entry && (
+        {can("review.decide") && entry && ((can("review.confidence") && s["confidence.reviewerMayOverride"] === true) || (entry.status === "complete" && assessment.status === "in-progress")) && (
           <Section title={t("review")}>
             <div className="flex flex-col gap-3">
               {can("review.confidence") && s["confidence.reviewerMayOverride"] === true && (

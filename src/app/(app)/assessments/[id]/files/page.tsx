@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Download, FileDown, FileSpreadsheet, Upload } from "lucide-react";
 import { Button, Section, Select } from "@/components/ui";
 import { ErrorBox, Notice, StatusBadge } from "@/components/common";
-import { api, fileUrl } from "@/lib/api";
+import { api, fileUrl, isDemo } from "@/lib/api";
 import { useAssessment } from "@/lib/assessment-context";
 import { formatDateTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -70,6 +70,7 @@ export default function FilesPage() {
       setBusy(false);
     }
   };
+  if (isDemo()) return <Notice>{t("demoNote")}</Notice>;
   const conflictText = (reason: string) => (t.has(`conflictReasons.${reason}`) ? t(`conflictReasons.${reason}` as never) : reason);
   return (
     <div className="flex flex-col gap-5">

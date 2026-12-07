@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { Building2, Copy, Send, UserPlus } from "lucide-react";
 import { Badge, Button, Field, Input, PageHeader, Section, Select } from "@/components/ui";
@@ -98,7 +99,13 @@ export default function PeoplePage() {
             }
           >
             <p>{t("inviteLink", { name: link.name })}</p>
-            <p className="mt-1 break-all font-mono text-xs">{link.url}</p>
+            {link.url.startsWith("/") ? (
+              <Link href={link.url} className="mt-1 block break-all font-mono text-xs underline">
+                {link.url}
+              </Link>
+            ) : (
+              <p className="mt-1 break-all font-mono text-xs">{link.url}</p>
+            )}
           </Notice>
         )}
         <Section title={t("invite")}>

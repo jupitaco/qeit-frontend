@@ -421,7 +421,8 @@
       "changed-online-since-export": "changed online since the workbook was made",
       "already-approved": "already approved",
       "changed-during-import": "changed during the import"
-    }
+    },
+    "demoNote": "In this demo, exports and the offline workbook are switched off: they are produced on the server in an installed QEIT. Everything else works as installed."
   },
   "team": {
     "title": "Dimension owners",

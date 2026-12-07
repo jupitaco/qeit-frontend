@@ -421,7 +421,8 @@
       "changed-online-since-export": "alterada online desde a criação do livro",
       "already-approved": "já aprovada",
       "changed-during-import": "alterada durante a importação"
-    }
+    },
+    "demoNote": "Nesta demonstração, as exportações e o livro de trabalho offline estão desligados: são produzidos no servidor de um QEIT instalado. Tudo o resto funciona como depois de instalado."
   },
   "team": {
     "title": "Responsáveis de dimensão",

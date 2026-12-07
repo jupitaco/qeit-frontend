@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Languages } from "lucide-react";
 import { api } from "@/lib/api";
+import { rememberLanguage } from "@/lib/language";
 
 const NAMES = { en: "English", fr: "Français", pt: "Português" } as const;
 
@@ -12,7 +13,7 @@ export function LanguageSwitch({ tone = "light", signedIn = false }: { tone?: "l
   const router = useRouter();
   const t = useTranslations("app");
   const change = async (next: string) => {
-    document.cookie = `qeit_lang=${next}; path=/; max-age=31536000; samesite=lax`;
+    rememberLanguage(next);
     if (signedIn) await api("/auth/me", { method: "PATCH", body: { language: next } }).catch(() => undefined);
     router.refresh();
   };

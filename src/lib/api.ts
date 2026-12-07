@@ -7,16 +7,34 @@ export class ApiError extends Error {
 
 type Options = { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal };
 
+/** The browser demo answers requests itself, with the same server code running in the page. */
+export type Transport = (request: { method: string; path: string; body?: unknown; form?: FormData }) => Promise<{ status: number; data: unknown }>;
+declare global {
+  interface Window {
+    __qeitTransport?: Transport;
+  }
+}
+export const isDemo = () => typeof window !== "undefined" && Boolean(window.__qeitTransport);
+
 export async function api<T = any>(path: string, options: Options = {}): Promise<T> {
-  const response = await fetch(`/api/v1${path}`, {
-    method: options.method ?? (options.body || options.form ? "POST" : "GET"),
-    credentials: "same-origin",
-    headers: options.body !== undefined ? { "content-type": "application/json" } : undefined,
-    body: options.form ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
-    signal: options.signal,
-  });
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+  const method = options.method ?? (options.body || options.form ? "POST" : "GET");
+  let status: number;
+  let data: any;
+  if (typeof window !== "undefined" && window.__qeitTransport) {
+    ({ status, data } = (await window.__qeitTransport({ method, path, body: options.body, form: options.form })) as { status: number; data: any });
+  } else {
+    const response = await fetch(`/api/v1${path}`, {
+      method,
+      credentials: "same-origin",
+      headers: options.body !== undefined ? { "content-type": "application/json" } : undefined,
+      body: options.form ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
+      signal: options.signal,
+    });
+    status = response.status;
+    const text = await response.text();
+    data = text ? JSON.parse(text) : null;
+  }
+  const response = { ok: status >= 200 && status < 300, status, statusText: String(status) };
   // A session that has ended (signed out elsewhere, idle timeout) sends the person back to sign in.
   if (response.status === 401 && !path.startsWith("/auth/") && typeof window !== "undefined") window.dispatchEvent(new Event("qeit:signed-out"));
   if (!response.ok) throw new ApiError(response.status, data?.error ?? "error", data?.message ?? response.statusText, data?.detail);
