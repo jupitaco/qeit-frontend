@@ -41,3 +41,12 @@ export type Category = NonNullable<ResponseView["qualitativeCategory"]>;
 
 export const EVIDENCE_CLASSES: EvidenceClass[] = ["independently_verified", "operationally_evidenced", "documented", "self_declared"];
 export const RATED_CATEGORIES: Category[] = ["observed", "broadly_observed", "partly_observed", "not_observed"];
+export type AiSuggestion = z.output<typeof D.AiSuggestion>;
+export type Consent = z.output<typeof D.Consent>;
+export type FindingView = z.output<typeof D.FindingView>;
+export type Correction = z.output<typeof D.Correction>;
+export type GateOutcome = z.output<typeof D.GateOutcome>;
+export type ApiClient = z.output<typeof D.ApiClient>;
+export type ReportCatalogItem = z.output<typeof D.ReportCatalogItem>;
+export type SnapshotSummary = z.output<typeof S.SnapshotSummary>;
+export type LibraryVersionSummary = z.output<typeof L.LibraryVersionSummary>;

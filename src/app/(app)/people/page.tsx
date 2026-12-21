@@ -1,8 +1,8 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Building2, Lock, Unlock, UserPlus } from "lucide-react";
-import { Badge, Button, Checkbox, Field, Input, PageHeader, Section, Select } from "@/components/ui";
+import { Building2, Lock, PenLine, Unlock, UserPlus } from "lucide-react";
+import { Badge, Button, Checkbox, Field, Input, Modal, PageHeader, Section, Select } from "@/components/ui";
 import { ErrorBox, Loading, Notice, StatusBadge } from "@/components/common";
 import { call } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -23,6 +23,7 @@ export default function PeoplePage() {
   const institutions = useCall("listInstitutions", {});
   const [form, setForm] = useState({ email: "", name: "", institutionId: "", canLead: false, itAdmin: false, libraryAdmin: false, preferredLanguage: locale as "en" | "fr" | "pt" });
   const [institution, setInstitution] = useState({ name: "", type: "participant" as Institution["type"], countryCode: "" });
+  const [editingInst, setEditingInst] = useState<{ id: string; name: string; type: Institution["type"]; countryCode: string; active: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -114,7 +115,10 @@ export default function PeoplePage() {
                   <span>
                     <span className="font-medium">{i.name}</span> <span className="text-xs text-muted">· {t(`types.${i.type}`)}{i.countryCode && ` · ${i.countryCode}`}</span>
                   </span>
-                  {!i.active && <Badge tone="neutral">{t("inactive")}</Badge>}
+                  <span className="flex items-center gap-2">
+                    {!i.active && <Badge tone="neutral">{t("inactive")}</Badge>}
+                    <Button size="sm" variant="ghost" icon={PenLine} onClick={() => setEditingInst({ id: i.id, name: i.name, type: i.type, countryCode: i.countryCode ?? "", active: i.active })}>{t("editInstitution")}</Button>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -174,6 +178,48 @@ export default function PeoplePage() {
           </form>
         </Section>
       </div>
+      <Modal
+        open={editingInst !== null}
+        onClose={() => setEditingInst(null)}
+        title={t("editInstitution")}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEditingInst(null)}>{tApp("cancel")}</Button>
+            <Button
+              disabled={busy || !editingInst || editingInst.name.trim().length < 2 || (editingInst.countryCode !== "" && editingInst.countryCode.length !== 2)}
+              onClick={() => {
+                if (!editingInst) return;
+                void run(async () => {
+                  await call("updateInstitution", { params: { id: editingInst.id }, body: { name: editingInst.name, type: editingInst.type, countryCode: editingInst.countryCode || null, active: editingInst.active } });
+                  await institutions.reload();
+                  setEditingInst(null);
+                });
+              }}
+            >
+              {tApp("save")}
+            </Button>
+          </>
+        }
+      >
+        {editingInst && (
+          <div className="flex flex-col gap-4">
+            <Field label={t("institutionName")} htmlFor="edit-inst-name">
+              <Input id="edit-inst-name" value={editingInst.name} onChange={(e) => setEditingInst((v) => (v ? { ...v, name: e.target.value } : v))} />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t("institutionType")} htmlFor="edit-inst-type">
+                <Select id="edit-inst-type" value={editingInst.type} onChange={(e) => setEditingInst((v) => (v ? { ...v, type: e.target.value as Institution["type"] } : v))}>
+                  {INSTITUTION_TYPES.map((k) => <option key={k} value={k}>{t(`types.${k}`)}</option>)}
+                </Select>
+              </Field>
+              <Field label={t("country")} htmlFor="edit-inst-country">
+                <Input id="edit-inst-country" maxLength={2} value={editingInst.countryCode} onChange={(e) => setEditingInst((v) => (v ? { ...v, countryCode: e.target.value.toUpperCase() } : v))} />
+              </Field>
+            </div>
+            <Checkbox checked={editingInst.active} onChange={(active) => setEditingInst((v) => (v ? { ...v, active } : v))}>{t("institutionActive")}</Checkbox>
+          </div>
+        )}
+      </Modal>
     </>
   );
 }

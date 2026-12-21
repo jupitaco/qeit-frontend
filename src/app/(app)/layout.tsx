@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ClipboardList, LayoutDashboard, LogOut, ScrollText, Settings, Users } from "lucide-react";
+import { BookOpen, ClipboardList, Globe2, KeyRound, LayoutDashboard, LogOut, ScrollText, Settings, Users } from "lucide-react";
 import { LanguageSwitch } from "@/components/language-switch";
 import { Loading } from "@/components/common";
 import { call } from "@/lib/api";
@@ -28,7 +28,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const links = [
     { href: "/", label: t("dashboard"), icon: LayoutDashboard, show: true },
     { href: "/assessments", label: t("assessments"), icon: ClipboardList, show: me.memberships.length > 0 || me.user.canLead },
+    { href: "/library", label: t("library"), icon: BookOpen, show: can("library.read") },
+    { href: "/reports/country", label: t("country"), icon: Globe2, show: me.memberships.length > 0 || me.user.canLead },
     { href: "/people", label: t("people"), icon: Users, show: can("users.manage") },
+    { href: "/api-clients", label: t("apiClients"), icon: KeyRound, show: can("api_clients.manage") },
     { href: "/settings", label: t("settings"), icon: Settings, show: can("settings.manage") },
     { href: "/audit", label: t("audit"), icon: ScrollText, show: can("audit.read") || hasRole("supervisor") },
   ].filter((link) => link.show);

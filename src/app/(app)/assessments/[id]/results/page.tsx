@@ -9,6 +9,7 @@ import { useAssessment } from "@/lib/assessment-context";
 import { formatDate, formatDecimal, num } from "@/lib/format";
 import { ratingSummary } from "@/lib/statement";
 import { useCall } from "@/lib/use-api";
+import { Corrections, Findings, LiveTrace, ManualGates, Snapshots } from "@/components/results-more";
 import type { RatingTrace } from "@/lib/types";
 
 /**
@@ -175,6 +176,16 @@ export default function ResultsPage() {
             <dt className="text-muted">{t("prov.generated")}</dt><dd>{formatDate(report.data.provenance.generatedAt, locale)}</dd>
           </dl>
         </Section>
+      )}
+
+      {full && (
+        <>
+          <ManualGates />
+          <Findings />
+          <LiveTrace />
+          <Snapshots />
+          <Corrections />
+        </>
       )}
     </div>
   );

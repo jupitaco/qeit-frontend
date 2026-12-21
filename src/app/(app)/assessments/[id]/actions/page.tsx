@@ -1,14 +1,14 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ListPlus, PenLine, Plus, Sparkles, Wand2 } from "lucide-react";
+import { Bot, Check, ListPlus, PenLine, Plus, Sparkles, Wand2, X } from "lucide-react";
 import { Badge, Button, EmptyState, Field, Input, Modal, Section, Select, Textarea } from "@/components/ui";
 import { ErrorBox, Loading, Notice, StatusBadge } from "@/components/common";
 import { call } from "@/lib/api";
 import { useAssessment } from "@/lib/assessment-context";
 import { formatDate } from "@/lib/format";
 import { useCall } from "@/lib/use-api";
-import type { Action } from "@/lib/types";
+import type { Action, AiSuggestion } from "@/lib/types";
 
 type Draft = {
   dimensionCode: string; gapSummary: string; ownerName: string; raciRole: "" | "R" | "A" | "C" | "I"; responsible: string; accountable: string; consulted: string; informed: string;
@@ -45,6 +45,18 @@ export default function ActionsPage() {
   const [error, setError] = useState<Error | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const manage = can("actions.manage") && assessment.status !== "closed";
+  const drafts = useCall("listAiDrafts", can("actions.manage") ? { params: { id: assessment.id } } : null);
+  const [accepting, setAccepting] = useState<AiSuggestion | null>(null);
+  const [top, setTop] = useState(3);
+  const [dismissing, setDismissing] = useState<string | null>(null);
+  const [dismissReason, setDismissReason] = useState("");
+  const draftsPending = (drafts.data?.items ?? []).some((d) => d.status === "queued" || d.status === "running");
+  const reloadDrafts = drafts.reload;
+  useEffect(() => {
+    if (!draftsPending) return;
+    const timer = setInterval(() => void reloadDrafts(), 3000);
+    return () => clearInterval(timer);
+  }, [draftsPending, reloadDrafts]);
   if (list.loading && !list.data) return <Loading />;
   const items = list.data?.items ?? [];
   const run = async (fn: () => Promise<unknown>) => {
@@ -52,7 +64,7 @@ export default function ActionsPage() {
     setError(null);
     try {
       await fn();
-      await list.reload();
+      await Promise.all([list.reload(), drafts.reload()]);
       return true;
     } catch (e) {
       setError(e as Error);
@@ -63,7 +75,21 @@ export default function ActionsPage() {
   };
   const open = (a: Action | "new") => {
     setDraft(fromAction(a === "new" ? null : a, library.dimensions[0]?.code));
+    setAccepting(null);
     setEditing(a);
+  };
+  /** A draft is reviewed in the same form as a new action; saving accepts it with the lead's edits (C11). */
+  const openDraft = (s: AiSuggestion) => {
+    if (!s.draft) return;
+    setDraft({
+      ...fromAction(null, s.draft.dimensionCode),
+      gapSummary: `${s.draft.title}\n\n${s.draft.description}`,
+      raciRole: s.draft.suggestedRaciRole ?? "",
+      playbookRef: s.draft.playbookHint ?? "",
+      effortHours: s.draft.suggestedEffortHours === null ? "" : String(s.draft.suggestedEffortHours),
+    });
+    setAccepting(s);
+    setEditing("new");
   };
   const save = async () => {
     const raci = draft.responsible && draft.accountable ? { responsible: draft.responsible, accountable: draft.accountable, consulted: draft.consulted || null, informed: draft.informed || null } : null;
@@ -78,8 +104,17 @@ export default function ActionsPage() {
       effortHours: draft.effortHours ? Number(draft.effortHours) : null,
       status: draft.status,
     };
-    const ok = await run(() => (editing === "new" ? call("createAction", { params: { id: assessment.id }, body }) : call("updateAction", { params: { id: assessment.id, actionId: (editing as Action).id }, body })));
-    if (ok) setEditing(null);
+    const ok = await run(() =>
+      accepting
+        ? call("acceptAiSuggestion", { params: { id: accepting.id }, body: { fields: ["action"], action: body } })
+        : editing === "new"
+          ? call("createAction", { params: { id: assessment.id }, body })
+          : call("updateAction", { params: { id: assessment.id, actionId: (editing as Action).id }, body }),
+    );
+    if (ok) {
+      setEditing(null);
+      setAccepting(null);
+    }
   };
   const dimName = (code: string) => library.dimensions.find((d) => d.code === code)?.name ?? "";
   return (
@@ -94,6 +129,67 @@ export default function ActionsPage() {
         </div>
       )}
       <p className="text-sm text-muted">{t("templatesNote")}</p>
+      {can("actions.manage") && (
+        <Section
+          title={t("ai.title")}
+          description={t("ai.intro")}
+          action={
+            manage ? (
+              <div className="flex items-end gap-2">
+                <Field label={t("ai.top")} htmlFor="ai-top">
+                  <Select id="ai-top" compact value={String(top)} onChange={(e) => setTop(Number(e.target.value))}>
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}</option>)}
+                  </Select>
+                </Field>
+                <Button size="sm" icon={Bot} disabled={busy || draftsPending} onClick={() => void run(async () => setNote(t("ai.queued", { count: (await call("draftActionsWithAi", { params: { id: assessment.id }, body: { top } })).queued })))}>{t("ai.draft")}</Button>
+              </div>
+            ) : undefined
+          }
+        >
+          {(drafts.data?.items ?? []).length === 0 ? (
+            <p className="text-sm text-muted">{t("ai.none")}</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-line/70">
+              {drafts.data!.items.map((s) => (
+                <li key={s.id} className="flex flex-col gap-2 py-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone="violet" icon={Bot}>{t(`ai.status.${s.status}`)}</Badge>
+                    <span className="text-xs text-muted">{s.advisoryLabel} · {s.modelName} · {formatDate(s.createdAt, locale)}</span>
+                  </div>
+                  {s.draft && (
+                    <div>
+                      <p className="font-medium">{s.draft.dimensionCode} {dimName(s.draft.dimensionCode)}: {s.draft.title}</p>
+                      <p className="mt-1 whitespace-pre-line leading-6">{s.draft.description}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        {s.draft.suggestedRaciRole && `${t("raciRole")}: ${s.draft.suggestedRaciRole}`}
+                        {s.draft.suggestedEffortHours !== null && ` · ${t("effort", { hours: s.draft.suggestedEffortHours })}`}
+                        {s.draft.playbookHint && ` · ${t("playbook")}: ${s.draft.playbookHint}`}
+                      </p>
+                    </div>
+                  )}
+                  {s.note && <p className="text-muted">{s.note}</p>}
+                  {s.error && <p className="text-danger">{s.error}</p>}
+                  {s.decidedBy && <p className="text-xs text-muted">{t("ai.decided", { name: s.decidedBy.name })}</p>}
+                  {manage && s.status === "done" && s.draft && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" icon={Check} onClick={() => openDraft(s)}>{t("ai.review")}</Button>
+                      <Button size="sm" variant="ghost" icon={X} onClick={() => { setDismissing(s.id); setDismissReason(""); }}>{t("ai.dismiss")}</Button>
+                    </div>
+                  )}
+                  {dismissing === s.id && (
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                      <Field label={t("ai.dismissReason")} htmlFor={`d-${s.id}`} className="flex-1">
+                        <Input id={`d-${s.id}`} compact value={dismissReason} onChange={(e) => setDismissReason(e.target.value)} />
+                      </Field>
+                      <Button size="sm" variant="danger" disabled={busy} onClick={() => void run(() => call("dismissAiSuggestion", { params: { id: s.id }, body: { reason: dismissReason.trim() || null } })).then((ok) => ok && setDismissing(null))}>{t("ai.dismiss")}</Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
       {items.length === 0 ? (
         <EmptyState icon={Sparkles} title={t("empty")} body={t("emptyBody")} />
       ) : (
@@ -130,12 +226,13 @@ export default function ActionsPage() {
       <Modal
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={editing === "new" ? t("add") : t("edit")}
+        title={accepting ? t("ai.acceptTitle") : editing === "new" ? t("add") : t("edit")}
+        description={accepting ? t("ai.acceptIntro") : undefined}
         size="lg"
         footer={
           <>
             <Button variant="secondary" onClick={() => setEditing(null)}>{tApp("cancel")}</Button>
-            <Button disabled={busy || draft.gapSummary.trim().length < 3} onClick={() => void save()}>{tApp("save")}</Button>
+            <Button disabled={busy || draft.gapSummary.trim().length < 3} onClick={() => void save()}>{accepting ? t("ai.accept") : tApp("save")}</Button>
           </>
         }
       >

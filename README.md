@@ -2,10 +2,12 @@
 
 The screens of QEIT, the Quality Evaluation and Improvement Tool for instant and inclusive
 payment systems: sign-in and invitations, assessments and interim updates, criterion entry with
-evidence, batch review, validation and sign-off, results with the rating profile and composite,
-root-cause hypotheses and the ecosystem conclusion, the corrective action plan, the offline
-workbook, imports and exports, people, settings and the audit trail. English, French and
-Portuguese.
+evidence, the evidence library with AI readings and consents, batch review, validation and
+sign-off, results with the rating profile and composite, findings, the live trace, snapshots,
+manual gates and corrections, trends across cycles, root-cause hypotheses and the ecosystem
+conclusion, the corrective action plan with AI drafts, the offline workbook, imports and exports,
+the criteria library and report catalogue, the country report, people, institutions, API clients,
+settings and the audit trail. English, French and Portuguese.
 
 Next.js 16 (App Router), React 19, Tailwind 4, next-intl. The API is `qeit-backend`; in
 production Caddy serves both under one address and sends `/api` to the backend.
@@ -20,15 +22,15 @@ pnpm sync:contracts            # expects qeit-backend beside this folder, or set
 pnpm typecheck
 ```
 
-Run it after each backend update. Only types are used in the browser; `src/contracts/paths.ts`
+Run it after each backend update. `pnpm lint` then checks that every API route has a caller in
+the screens (`scripts/check-route-coverage.mjs`), so the web app and the API keep the same flows;
+only the read API for other systems and the health probes are exempt. Only types are used in the browser; `src/contracts/paths.ts`
 carries each route's method and path for the client in `src/lib/api.ts`.
 
 ## Run it locally
 
-1. Start the backend as its `docs/SETUP_LOCAL.md` explains, with one change: the web app uses
-   port 3000, so in the backend's `.env` set `PORT=4000` and keep `APP_ORIGIN=http://localhost:3000`.
-   Seed the sample users with `pnpm --filter server qeit db:seed --dev` (password: the
-   `DEV_SEED_PASSWORD` in that `.env`).
+1. Start the backend as its `docs/SETUP_LOCAL.md` explains: it sets up this web app too, with
+   the API on port 4000 (`PORT=4000` in the backend's `.env`) and `APP_ORIGIN=http://localhost:3000`.
 2. Then, in this folder:
 
 ```bash
@@ -47,6 +49,7 @@ texts the API sends (library content, statements, messages).
 
 ```bash
 pnpm typecheck
+pnpm lint             # unused code, and every API route used by a screen
 pnpm build
 CHROMIUM_PATH=/path/to/chrome pnpm test:e2e   # a full cycle on the programme rules, in three languages, with WCAG 2 AA checks
 ```

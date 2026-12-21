@@ -85,6 +85,7 @@ export const PATHS = {
   generateActions: ['POST', '/assessments/:id/actions/generate'],
   carryForwardActions: ['POST', '/assessments/:id/actions/carry-forward'],
   draftActionsWithAi: ['POST', '/assessments/:id/actions/ai-draft'],
+  listAiDrafts: ['GET', '/assessments/:id/ai-drafts'],
   createExport: ['POST', '/assessments/:id/exports'],
   getExport: ['GET', '/exports/:id'],
   downloadExport: ['GET', '/exports/:id/download'],

@@ -10,6 +10,7 @@ import { call, type RouteId } from "@/lib/api";
 import { AssessmentContext, criteriaOf } from "@/lib/assessment-context";
 import { formatDate, today } from "@/lib/format";
 import { useCall } from "@/lib/use-api";
+import { EditSetup } from "@/components/edit-setup";
 
 const TRANSITION_ROUTE: Record<string, RouteId> = {
   start: "startAssessment",
@@ -57,7 +58,9 @@ export default function AssessmentLayout({ children, params }: { children: React
   const tabs = [
     { href: base, label: t("tabs.criteria"), show: can("response.write") || can("results.read_full") },
     { href: `${base}/review`, label: t("tabs.review"), show: can("review.decide") },
+    { href: `${base}/evidence`, label: t("tabs.evidence"), show: can("results.read_full") },
     { href: `${base}/results`, label: t("tabs.results"), show: can("results.read_full") || can("results.read_summary") },
+    { href: `${base}/trends`, label: t("tabs.trends"), show: can("results.read_full") || can("results.read_summary") },
     { href: `${base}/actions`, label: t("tabs.actions"), show: can("actions.manage") || can("results.read_full") },
     { href: `${base}/files`, label: t("tabs.files"), show: can("workbook.generate") || can("import.run") || can("export.run") },
     { href: `${base}/team`, label: t("tabs.team"), show: can("members.manage") },
@@ -91,6 +94,7 @@ export default function AssessmentLayout({ children, params }: { children: React
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {configure && assessment.status === "draft" && <EditSetup assessmentId={id} onSaved={full.reload} />}
           {configure && allowed.includes("start") && <Button icon={Play} disabled={busy} onClick={() => void transition("start")}>{t("start")}</Button>}
           {configure && allowed.includes("suspend") && <Button variant="secondary" icon={CirclePause} disabled={busy} onClick={() => setDialog("suspend")}>{t("suspend")}</Button>}
           {configure && allowed.includes("resume") && <Button icon={CirclePlay} disabled={busy} onClick={() => void transition("resume")}>{t("resume")}</Button>}

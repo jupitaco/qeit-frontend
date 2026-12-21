@@ -6,6 +6,7 @@ import { Badge, Button, Checkbox, Field, Input, Section, Select, Textarea } from
 import { ErrorBox, StatusBadge } from "./common";
 import { call, fileUrl } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
+import { useCall } from "@/lib/use-api";
 import { EVIDENCE_CLASSES, type EvidenceClass, type EvidenceMeta } from "@/lib/types";
 
 /**
@@ -22,6 +23,11 @@ export function EvidencePanel({ assessmentId, criterionId, evidence, canWrite, o
   const [cls, setCls] = useState<EvidenceClass>("documented");
   const [personal, setPersonal] = useState(false);
   const [reference, setReference] = useState("");
+  const [contributor, setContributor] = useState("");
+  const [consent, setConsent] = useState("");
+  const institutions = useCall("listInstitutions", mode ? {} : null);
+  const consents = useCall("listConsents", mode ? { query: { assessmentId } } : null);
+  const activeConsents = (consents.data?.items ?? []).filter((c) => c.active && (!contributor || c.ownerInstitution.id === contributor));
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,6 +37,8 @@ export function EvidencePanel({ assessmentId, criterionId, evidence, canWrite, o
     setMode(null);
     setPersonal(false);
     setReference("");
+    setContributor("");
+    setConsent("");
     if (fileInput.current) fileInput.current.value = "";
   };
   const run = async (fn: () => Promise<unknown>) => {
@@ -51,7 +59,7 @@ export function EvidencePanel({ assessmentId, criterionId, evidence, canWrite, o
     event.preventDefault();
     const ok = await run(async () => {
       if (mode === "reference") {
-        await call("addEvidence", { params: { id: assessmentId }, body: { kind: "reference", criterionId, evidenceClass: cls, referenceText: reference, containsPersonalData: personal } as never });
+        await call("addEvidence", { params: { id: assessmentId }, body: { kind: "reference", criterionId, evidenceClass: cls, referenceText: reference, containsPersonalData: personal, contributorInstitutionId: contributor || null, consentId: consent || null } });
       } else {
         const file = fileInput.current?.files?.[0];
         if (!file) throw new Error(t("chooseFile"));
@@ -59,6 +67,8 @@ export function EvidencePanel({ assessmentId, criterionId, evidence, canWrite, o
         form.append("criterionId", criterionId);
         form.append("evidenceClass", cls);
         form.append("containsPersonalData", String(personal));
+        if (contributor) form.append("contributorInstitutionId", contributor);
+        if (consent) form.append("consentId", consent);
         form.append("file", file);
         await call("addEvidence", { params: { id: assessmentId }, form });
       }
@@ -78,7 +88,7 @@ export function EvidencePanel({ assessmentId, criterionId, evidence, canWrite, o
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-medium">{e.kind === "file" ? e.originalName : e.referenceText}</p>
                   <p className="text-xs text-muted">
-                    {tc(e.evidenceClass)} · {e.uploadedBy.name} · {formatDateTime(e.uploadedAt, locale)}
+                    {tc(e.evidenceClass)} · {e.uploadedBy.name}{e.contributor && ` · ${t("contributedBy", { name: e.contributor.name })}`} · {formatDateTime(e.uploadedAt, locale)}
                     {e.provenance === "measured" && ` · ${t("measured")}`}
                   </p>
                   <div className="mt-1 flex flex-wrap gap-1">
@@ -149,6 +159,20 @@ export function EvidencePanel({ assessmentId, criterionId, evidence, canWrite, o
                   ))}
                 </Select>
               </Field>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t("contributor")} htmlFor="evidence-contributor" hint={t("contributorHint")}>
+                  <Select id="evidence-contributor" compact value={contributor} onChange={(e) => { setContributor(e.target.value); setConsent(""); }}>
+                    <option value="">{t("contributorNone")}</option>
+                    {(institutions.data?.items ?? []).filter((i) => i.active).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label={t("consent")} htmlFor="evidence-consent" hint={activeConsents.length === 0 ? t("consentNone") : t("consentHint")}>
+                  <Select id="evidence-consent" compact value={consent} disabled={activeConsents.length === 0} onChange={(e) => setConsent(e.target.value)}>
+                    <option value="">—</option>
+                    {activeConsents.map((c) => <option key={c.id} value={c.id}>{c.ownerInstitution.name}{c.reference ? ` · ${c.reference}` : ""}</option>)}
+                  </Select>
+                </Field>
+              </div>
               <Checkbox checked={personal} onChange={setPersonal}>{t("personalCheck")}</Checkbox>
               <div className="flex gap-2">
                 <Button type="submit" size="sm" disabled={busy || (mode === "reference" && reference.trim().length < 3)}>{t("add")}</Button>

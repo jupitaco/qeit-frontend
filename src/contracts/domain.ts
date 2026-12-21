@@ -309,8 +309,10 @@ export const MetricValue = z.object({
   unit: z.string().max(40),
   period: z.string().max(40).nullable().default(null),
   cuts: z.array(z.object({ cut: z.string().max(40), key: z.string().max(80), value: Decimal })).default([]),
-  /** A required cut that could not be supplied: recorded as a gap with its reason, never filled with the aggregate (FR-QEIT-35). */
-  /** Recorded as Not available (NA) unless a reason is given: cuts come from operational or transactional data (log #13). */
+  /**
+   * A required cut that could not be supplied: recorded as a gap, never filled with the aggregate (FR-QEIT-35). The
+   * reason is Not available (NA) unless one is given, as cuts come from operational or transactional data (log #13).
+   */
   missingCuts: z.array(z.object({ cut: z.string().max(40), reason: z.string().trim().min(2).max(500).default('NA') })).default([]),
 });
 export const Segment = z.object({

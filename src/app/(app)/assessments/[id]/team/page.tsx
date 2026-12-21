@@ -8,6 +8,7 @@ import { call } from "@/lib/api";
 import { useAssessment } from "@/lib/assessment-context";
 import { formatDate } from "@/lib/format";
 import { useCall } from "@/lib/use-api";
+import { AddExistingMember } from "@/components/add-member";
 import type { AssessmentRole } from "@/lib/types";
 
 const ROLES: AssessmentRole[] = ["assessment_lead", "criterion_owner", "quality_reviewer", "review_authority", "supervisor", "executive", "participant"];
@@ -135,6 +136,7 @@ export default function TeamPage() {
           </div>
         </form>
       </Section>
+      <AddExistingMember assessmentId={assessment.id} roles={ROLES} dimensions={library.dimensions} onAdded={members.reload} />
     </div>
   );
 }
