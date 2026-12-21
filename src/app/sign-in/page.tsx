@@ -6,7 +6,7 @@ import { LogIn } from "lucide-react";
 import { AuthFrame } from "@/components/auth-frame";
 import { Button, Field, Input } from "@/components/ui";
 import { ErrorBox } from "@/components/common";
-import { api, type User } from "@/lib/api";
+import { call } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { rememberLanguage } from "@/lib/language";
 
@@ -24,9 +24,9 @@ function SignInForm() {
     setBusy(true);
     setError(null);
     try {
-      const me = await api<{ user: User; permissions: string[] }>("/auth/sign-in", { body: { email, password } });
-      rememberLanguage(me.user.language);
-      signIn(me.user, me.permissions);
+      const me = await call("login", { body: { email, password } });
+      rememberLanguage(me.user.preferredLanguage);
+      signIn(me);
       router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
       router.refresh();
     } catch (e) {

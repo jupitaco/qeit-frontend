@@ -5,7 +5,11 @@ import { Search } from "lucide-react";
 import { Input } from "./ui";
 import { formatDateTime } from "@/lib/format";
 
-export type AuditRow = { id: number | string; at: string; actorLabel: string | null; action: string; targetType: string | null; targetId: string | null; assessmentId: string | null; detail: unknown };
+import type { AuditEntry } from "@/lib/types";
+
+export type AuditRow = { id: number | string; at: string; actorLabel: string | null; action: string; outcome: string; reason: string | null; assessmentId: string | null; detail: unknown };
+
+export const auditRow = (e: AuditEntry): AuditRow => ({ id: e.id, at: e.at, actorLabel: e.actor.name, action: e.action, outcome: e.outcome, reason: e.reason, assessmentId: e.assessmentId, detail: e.after ?? e.before });
 
 /** The audit trail, read only, with a text filter (FR-QEIT-15, DR-QEIT-03). */
 export function AuditTable({ rows }: { rows: AuditRow[] }) {
@@ -39,7 +43,10 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
                 <tr key={r.id} className="border-b border-line/70 align-top last:border-0">
                   <td className="whitespace-nowrap px-3 py-2 text-muted" data-label={t("when")}>{formatDateTime(r.at, locale)}</td>
                   <td className="px-3 py-2" data-label={t("who")}>{r.actorLabel ?? "QEIT"}</td>
-                  <td className="px-3 py-2 font-mono text-xs" data-label={t("what")}>{r.action}</td>
+                  <td className="px-3 py-2 font-mono text-xs" data-label={t("what")}>
+                    {r.action}
+                    {r.outcome !== "ok" && <span className="ml-1 rounded bg-danger-soft px-1 text-danger">{r.outcome}{r.reason ? `: ${r.reason}` : ""}</span>}
+                  </td>
                   <td className="max-w-md break-words px-3 py-2 text-xs text-muted" data-label={t("detail")}>
                     {r.detail && Object.keys(r.detail as object).length ? JSON.stringify(r.detail) : ""}
                   </td>

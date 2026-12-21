@@ -1,70 +1,77 @@
-/** A thin client for the QEIT API. Every check happens on the server; this only carries requests. */
+import type { z } from "zod";
+import { PATHS } from "@/contracts/paths";
+import type { RouteParams, RouteRequestBody, RouteResponse } from "@/contracts/registry";
+import type { Routes } from "@/contracts/routes";
+
+/**
+ * The client for the QEIT API (/api/v1). Every check happens on the server; this only carries requests. Requests and
+ * responses are typed by the backend's contract (src/contracts, copied by scripts/sync-contracts.mjs).
+ */
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string, public detail?: unknown) {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details?: unknown,
+    public requestId?: string,
+  ) {
     super(message);
   }
 }
 
-type Options = { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal };
+export type RouteId = keyof Routes & keyof typeof PATHS;
+type QueryOf<K extends RouteId> = Routes[K] extends { query: z.ZodType } ? Partial<z.input<Routes[K]["query"]>> : Record<string, string | number | boolean | undefined>;
+export type CallInput<K extends RouteId> = {
+  params?: Partial<RouteParams<Routes[K]>> & Record<string, string>;
+  query?: QueryOf<K>;
+  body?: RouteRequestBody<Routes[K]>;
+  /** Multipart upload (evidence files, imports). */
+  form?: FormData;
+  signal?: AbortSignal;
+};
+export type Result<K extends RouteId> = RouteResponse<Routes[K]>;
 
-/** The browser demo answers requests itself, with the same server code running in the page. */
-export type Transport = (request: { method: string; path: string; body?: unknown; form?: FormData }) => Promise<{ status: number; data: unknown }>;
-declare global {
-  interface Window {
-    __qeitTransport?: Transport;
-  }
+/** `/assessments/:id` with `{ id }` → `/assessments/0190…`; the query string is built from defined values only. */
+export function routePath<K extends RouteId>(id: K, input: Pick<CallInput<K>, "params" | "query"> = {}): string {
+  let path: string = PATHS[id][1];
+  for (const [key, value] of Object.entries(input.params ?? {})) path = path.replace(`:${key}`, encodeURIComponent(String(value)));
+  const query = Object.entries((input.query ?? {}) as Record<string, unknown>).filter(([, v]) => v !== undefined && v !== null && v !== "");
+  return query.length ? `${path}?${new URLSearchParams(query.map(([k, v]) => [k, String(v)])).toString()}` : path;
 }
-export const isDemo = () => typeof window !== "undefined" && Boolean(window.__qeitTransport);
 
-export async function api<T = any>(path: string, options: Options = {}): Promise<T> {
-  const method = options.method ?? (options.body || options.form ? "POST" : "GET");
-  let status: number;
-  let data: any;
-  if (typeof window !== "undefined" && window.__qeitTransport) {
-    ({ status, data } = (await window.__qeitTransport({ method, path, body: options.body, form: options.form })) as { status: number; data: any });
-  } else {
-    const response = await fetch(`/api/v1${path}`, {
-      method,
-      credentials: "same-origin",
-      headers: options.body !== undefined ? { "content-type": "application/json" } : undefined,
-      body: options.form ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
-      signal: options.signal,
-    });
-    status = response.status;
-    const text = await response.text();
+/** Calls one route of the contract by its operation id. */
+export async function call<K extends RouteId>(id: K, input: CallInput<K> = {}): Promise<Result<K>> {
+  const [method] = PATHS[id];
+  // A state-changing request without a body sends `{}`, so routes whose body fields are all optional accept it.
+  const json = input.form ? undefined : input.body !== undefined ? JSON.stringify(input.body) : method === "POST" || method === "PUT" || method === "PATCH" ? "{}" : undefined;
+  const response = await fetch(`/api/v1${routePath(id, input)}`, {
+    method,
+    credentials: "same-origin",
+    headers: json !== undefined ? { "content-type": "application/json" } : undefined,
+    body: input.form ?? json,
+    signal: input.signal,
+  });
+  const text = await response.text();
+  let data: unknown = null;
+  try {
     data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
   }
-  const response = { ok: status >= 200 && status < 300, status, statusText: String(status) };
   // A session that has ended (signed out elsewhere, idle timeout) sends the person back to sign in.
-  if (response.status === 401 && !path.startsWith("/auth/") && typeof window !== "undefined") window.dispatchEvent(new Event("qeit:signed-out"));
-  if (!response.ok) throw new ApiError(response.status, data?.error ?? "error", data?.message ?? response.statusText, data?.detail);
-  return data as T;
+  if (response.status === 401 && !PATHS[id][1].startsWith("/auth/") && typeof window !== "undefined") window.dispatchEvent(new Event("qeit:signed-out"));
+  if (!response.ok) {
+    const error = (data as { error?: { code: string; message: string; details?: unknown; requestId?: string } } | null)?.error;
+    throw new ApiError(response.status, error?.code ?? "error", error?.message ?? response.statusText, error?.details, error?.requestId);
+  }
+  return data as Result<K>;
 }
 
-export const fileUrl = (path: string) => `/api/v1${path}`;
+/** A download link for a file route (evidence, exports, workbooks): the browser fetches it with the session cookie. */
+export const fileUrl = <K extends RouteId>(id: K, input: Pick<CallInput<K>, "params" | "query"> = {}) => `/api/v1${routePath(id, input)}`;
 
-export type Role = "admin" | "lead" | "owner" | "reviewer" | "authority" | "supervisor" | "executive" | "participant";
-export type User = { id: string; email: string; name: string; role: Role; institutionId: string | null; language: string; status?: string };
-export type EvidenceClass = "independently-verified" | "operationally-evidenced" | "documented" | "self-declared";
-export const EVIDENCE_CLASSES: EvidenceClass[] = ["independently-verified", "operationally-evidenced", "documented", "self-declared"];
-export const CEILING: Record<EvidenceClass, number> = { "independently-verified": 5, "operationally-evidenced": 5, documented: 3, "self-declared": 2 };
-export type Step = { inPlace: boolean; evidence: string } | null;
-
-export type Assessment = {
-  id: string; title: string; libraryVersion: string; cycleType: "full" | "interim"; parentId: string | null; status: string; reviewMode: string;
-  startDate: string; endDate: string; permissionRequired: boolean; permissionRef: string | null; permissionRecordedAt?: string | null; institutionId: string | null; submittedAt?: string | null; signoffBody: string; signoffNote: string | null;
-  signedOffAt: string | null; closedAt: string | null; createdAt: string;
-  progress: { asked: number; answered: number; awaitingReview: number; returned: number; approved: number };
+/** Every per-item problem the server listed (422 validation and rule errors carry them in `details`). */
+export const problemsOf = (error: unknown): { criterionId?: string; code?: string; message: string }[] => {
+  const details = error instanceof ApiError ? error.details : null;
+  return Array.isArray(details) ? (details as { criterionId?: string; code?: string; message: string }[]).filter((d) => d && typeof d.message === "string") : [];
 };
-
-export type Criterion = { retired?: boolean; id: string; title: string; prompt: string; metric: boolean; steps: string[]; examples: string[]; core: boolean; measure?: { name: string; unit: string; higherIsBetter: boolean; bands: number[]; reference: number | null; calibrated: boolean } };
-export type Dimension = { code: string; name: string; domain: number; principle: number; ref: string; question: string; definition?: string; statements: string[]; oversight: string[]; weight: number; criteria: Criterion[] };
-export type Library = { version: string; publishedOn: string; note: string; domains: { name: string; short: string; question: string }[] | null; anchors: string[]; scoring: { dimension: string; composite: string }; weights: number[] | null; dimensions: Dimension[] };
-
-export type Entry = {
-  id: string; criterionId: string; steps: Step[] | null; level: number | null; metricLevel: number | null; measured: number | null; notAssessable: boolean; gapNote: string;
-  evidenceClass: EvidenceClass; category: string | null; segments: Segment[]; confidence: string | null; findings: Finding[]; comment: string; status: string; version: number;
-  updatedByName: string | null; updatedAt: string; evidenceCount: number; scored: { combined: number; ceiling: number; score: number; capped: boolean; confidence: string } | null;
-};
-export type Segment = { name: string; kind: "channel" | "geography" | "gender" | "other"; level: number | null; material: boolean; missingReason?: string | null };
-export type Finding = { statement: string; status: "met" | "partly-met" | "not-met"; note: string };

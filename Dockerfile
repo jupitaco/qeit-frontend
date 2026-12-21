@@ -4,7 +4,8 @@ ARG NODE_VERSION=26
 
 FROM node:${NODE_VERSION}-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true NEXT_TELEMETRY_DISABLED=1
-RUN corepack enable
+# Node 25 and later ship without Corepack, so pnpm is installed with npm.
+RUN npm install -g pnpm@10.28.0
 WORKDIR /app
 
 FROM base AS build

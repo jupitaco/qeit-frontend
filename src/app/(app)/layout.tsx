@@ -6,36 +6,39 @@ import { useTranslations } from "next-intl";
 import { ClipboardList, LayoutDashboard, LogOut, ScrollText, Settings, Users } from "lucide-react";
 import { LanguageSwitch } from "@/components/language-switch";
 import { Loading } from "@/components/common";
-import { api } from "@/lib/api";
+import { call } from "@/lib/api";
 import { LOGO_SRC } from "@/lib/assets";
 import { useSession } from "@/lib/session";
+import { ChangePassword } from "@/components/change-password";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
-  const { user, can, loading } = useSession();
+  const { me, can, hasRole, loading } = useSession();
   const t = useTranslations("nav");
   const tApp = useTranslations("app");
   const roles = useTranslations("roles");
   const pathname = usePathname();
   const router = useRouter();
-  if (loading || !user)
+  if (loading || !me)
     return (
       <div className="mx-auto max-w-6xl px-6">
         <Loading />
       </div>
     );
+  const admin = can("users.manage") || can("settings.manage");
   const links = [
     { href: "/", label: t("dashboard"), icon: LayoutDashboard, show: true },
-    { href: "/assessments", label: t("assessments"), icon: ClipboardList, show: user.role !== "admin" },
-    { href: "/people", label: t("people"), icon: Users, show: can("users.invite-team") },
-    { href: "/settings", label: t("settings"), icon: Settings, show: can("settings.manage") || can("assessments.manage") },
-    { href: "/audit", label: t("audit"), icon: ScrollText, show: can("audit.read-all") },
+    { href: "/assessments", label: t("assessments"), icon: ClipboardList, show: me.memberships.length > 0 || me.user.canLead },
+    { href: "/people", label: t("people"), icon: Users, show: can("users.manage") },
+    { href: "/settings", label: t("settings"), icon: Settings, show: can("settings.manage") },
+    { href: "/audit", label: t("audit"), icon: ScrollText, show: can("audit.read") || hasRole("supervisor") },
   ].filter((link) => link.show);
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   const signOut = async () => {
-    await api("/auth/sign-out", { method: "POST" }).catch(() => undefined);
+    await call("logout").catch(() => undefined);
     window.dispatchEvent(new Event("qeit:signed-out"));
     router.replace("/sign-in");
   };
+  const roleLabel = admin ? roles("it_admin") : can("library.manage") ? roles("library_admin") : me.memberships[0] ? roles(me.memberships[0].role) : me.user.canLead ? roles("assessment_lead") : "";
   return (
     <div className="min-h-screen bg-canvas">
       <header className="bg-iqas-navy text-white">
@@ -58,10 +61,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-4">
-            <LanguageSwitch tone="dark" signedIn />
+            <LanguageSwitch tone="dark" />
             <div className="hidden text-right sm:block">
-              <p className="text-sm leading-5">{user.name}</p>
-              <p className="text-xs leading-4 text-iqas-amber">{roles(user.role)}</p>
+              <p className="text-sm leading-5">{me.user.name}</p>
+              <p className="text-xs leading-4 text-iqas-amber">{roleLabel}</p>
             </div>
             <button onClick={() => void signOut()} className="flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-xs text-white/85 hover:bg-white/10">
               <LogOut size={14} aria-hidden /> {tApp("signOut")}
@@ -77,7 +80,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </nav>
       </header>
       <main id="main" tabIndex={-1} className="mx-auto max-w-[1320px] px-4 py-6 md:px-8 md:py-8">
-        {children}
+        {me.user.mustChangePassword ? <ChangePassword required /> : children}
       </main>
     </div>
   );

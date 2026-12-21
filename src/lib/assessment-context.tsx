@@ -1,16 +1,15 @@
 "use client";
 import { createContext, useContext } from "react";
-import type { Assessment, Library } from "./api";
+import type { Full, ScoreResult } from "./types";
 
-export type AssessmentData = {
-  assessment: Assessment;
-  assignments: { dimensionCode: string; userId: string; name: string; role: string }[];
-  myDimensions: string[] | null;
-  parent: { id: string; title: string } | null;
-  institution: { id: string; name: string } | null;
+/** Everything the assessment screens share, from GET /assessments/:id/full (one call, C5). */
+export type AssessmentContextValue = Full & {
+  /** The live score's trace (`score.result`), or null when the caller may not see scores. */
+  result: ScoreResult | null;
+  can: (permission: string) => boolean;
+  reload: () => Promise<void>;
+  lang: "en" | "fr" | "pt";
 };
-
-export type AssessmentContextValue = AssessmentData & { library: Library | null; reload: () => Promise<void> };
 
 export const AssessmentContext = createContext<AssessmentContextValue | null>(null);
 
@@ -20,6 +19,9 @@ export const useAssessment = () => {
   return value;
 };
 
-/** The criteria an assessment asks: all live criteria, or the first of each dimension for an interim update. */
-export const askedCriteria = (library: Library, cycleType: "full" | "interim") =>
-  library.dimensions.flatMap((dimension) => (cycleType === "interim" ? dimension.criteria.filter((c) => !c.retired).slice(0, 1) : dimension.criteria.filter((c) => !c.retired)).map((criterion) => ({ ...criterion, dimension })));
+/** Criteria in library order, with their dimension, skipping retired ones. */
+export const criteriaOf = (library: Full["library"]) =>
+  library.dimensions.flatMap((dimension) => dimension.criteria.filter((c) => c.status !== "retired").map((criterion) => ({ criterion, dimension })));
+
+/** Display name for a criterion: its title when the library has titles, else the start of its text. */
+export const criterionName = (c: { title: string | null; text: string }) => c.title ?? (c.text.length > 90 ? `${c.text.slice(0, 87)}…` : c.text);

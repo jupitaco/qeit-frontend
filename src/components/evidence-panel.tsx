@@ -1,203 +1,161 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Bot, Download, FileText, Link2, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Bot, Download, FileText, Link2, Upload, XCircle } from "lucide-react";
 import { Badge, Button, Checkbox, Field, Input, Section, Select, Textarea } from "./ui";
 import { ErrorBox, StatusBadge } from "./common";
-import { api, fileUrl, isDemo, EVIDENCE_CLASSES, type EvidenceClass } from "@/lib/api";
+import { call, fileUrl } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
-import { useApi } from "@/lib/use-api";
-
-type Evidence = {
-  id: string; kind: "file" | "reference"; fileName: string | null; referenceText: string | null; sizeBytes: number | null; evidenceClass: EvidenceClass;
-  documentKind: string | null; heldByOther: boolean; contributor: string | null; consentRef: string | null; personalDataFlag: boolean; uploadedAt: string;
-  uploadedBy: string; uploadedByName: string | null; aiStatus: string;
-  aiResult: { summary?: string; stepsSupported?: boolean[]; suggestedClass?: string | null; personalData?: boolean; caveats?: string; reusedFrom?: string; error?: string } | null;
-};
+import { EVIDENCE_CLASSES, type EvidenceClass, type EvidenceMeta } from "@/lib/types";
 
 /**
- * Evidence for one criterion: files and references, consent for evidence another participant
- * holds (FR-QEIT-16), and the AI's advisory reading of each file.
+ * Evidence for one criterion: files and references (a sensitive source is recorded as a reference only), each with
+ * its class and personal-data flag, and the AI's advisory reading status. Withdrawn evidence stops counting.
  */
-export function EvidencePanel({ assessmentId, criterionId, canWrite, defaultClass, maxMb, aiEnabled }: { assessmentId: string; criterionId: string; canWrite: boolean; defaultClass: EvidenceClass; maxMb: number; aiEnabled: boolean }) {
-  const t = useTranslations("entry");
+export function EvidencePanel({ assessmentId, criterionId, evidence, canWrite, onChange }: { assessmentId: string; criterionId: string; evidence: EvidenceMeta[]; canWrite: boolean; onChange: () => Promise<void> }) {
+  const t = useTranslations("evidence");
   const tc = useTranslations("classes");
   const tApp = useTranslations("app");
   const locale = useLocale();
-  const list = useApi<{ evidence: Evidence[] }>(`/assessments/${assessmentId}/evidence?criterionId=${criterionId}`);
+  const items = evidence.filter((e) => e.criterionId === criterionId);
   const [mode, setMode] = useState<null | "file" | "reference">(null);
-  const [cls, setCls] = useState<EvidenceClass>(defaultClass);
-  const [heldByOther, setHeldByOther] = useState(false);
-  const [contributor, setContributor] = useState("");
-  const [consentRef, setConsentRef] = useState("");
+  const [cls, setCls] = useState<EvidenceClass>("documented");
+  const [personal, setPersonal] = useState(false);
   const [reference, setReference] = useState("");
+  const [withdrawing, setWithdrawing] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const pending = list.data?.evidence.some((e) => e.aiStatus === "queued" || e.aiStatus === "running");
-  useEffect(() => {
-    if (!pending) return;
-    const timer = setInterval(() => void list.reload(), 5000);
-    return () => clearInterval(timer);
-  }, [pending, list.reload]);
-  useEffect(() => setCls(defaultClass), [defaultClass]);
   const reset = () => {
     setMode(null);
-    setHeldByOther(false);
-    setContributor("");
-    setConsentRef("");
+    setPersonal(false);
     setReference("");
     if (fileInput.current) fileInput.current.value = "";
   };
-  const add = async (event: FormEvent) => {
-    event.preventDefault();
+  const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
-      if (mode === "reference") {
-        await api(`/assessments/${assessmentId}/evidence/reference`, { body: { criterionId, evidenceClass: cls, heldByOther, contributor: contributor || null, consentRef: consentRef || null, referenceText: reference } });
-      } else {
-        const file = fileInput.current?.files?.[0];
-        if (!file) throw new Error(tApp("required"));
-        // The fields go before the file: the server reads them as the upload streams in.
-        const form = new FormData();
-        form.append("criterionId", criterionId);
-        form.append("evidenceClass", cls);
-        form.append("heldByOther", String(heldByOther));
-        form.append("contributor", contributor);
-        form.append("consentRef", consentRef);
-        form.append("file", file);
-        await api(`/assessments/${assessmentId}/evidence`, { form });
-      }
-      reset();
-      await list.reload();
+      await fn();
+      await onChange();
+      return true;
     } catch (e) {
-      setError((e as Error).message);
+      setError(e as Error);
+      return false;
     } finally {
       setBusy(false);
     }
   };
-  const remove = async (id: string) => {
-    setError(null);
-    try {
-      await api(`/evidence/${id}`, { method: "DELETE" });
-      await list.reload();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-  const rerun = async (id: string) => {
-    try {
-      await api(`/evidence/${id}/analyse`, { method: "POST", body: {} });
-      await list.reload();
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const add = async (event: FormEvent) => {
+    event.preventDefault();
+    const ok = await run(async () => {
+      if (mode === "reference") {
+        await call("addEvidence", { params: { id: assessmentId }, body: { kind: "reference", criterionId, evidenceClass: cls, referenceText: reference, containsPersonalData: personal } as never });
+      } else {
+        const file = fileInput.current?.files?.[0];
+        if (!file) throw new Error(t("chooseFile"));
+        const form = new FormData();
+        form.append("criterionId", criterionId);
+        form.append("evidenceClass", cls);
+        form.append("containsPersonalData", String(personal));
+        form.append("file", file);
+        await call("addEvidence", { params: { id: assessmentId }, form });
+      }
+    });
+    if (ok) reset();
   };
   return (
-    <Section title={t("evidence")}>
+    <Section title={t("title")} description={t("intro")}>
       <div className="flex flex-col gap-3">
-        <ErrorBox error={error || list.error} />
-        {list.data?.evidence.length === 0 && <p className="text-sm text-muted">{t("noEvidence")}</p>}
-        <ul className="flex flex-col gap-3">
-          {list.data?.evidence.map((e) => (
-            <li key={e.id} className="rounded-lg border border-line p-3">
+        <ErrorBox error={error} />
+        {items.length === 0 && <p className="text-sm text-muted">{t("none")}</p>}
+        <ul className="flex flex-col gap-2">
+          {items.map((e) => (
+            <li key={e.id} className={`rounded-lg border border-line p-3 text-sm ${e.status !== "active" ? "opacity-60" : ""}`}>
               <div className="flex items-start gap-2">
                 {e.kind === "file" ? <FileText size={16} className="mt-0.5 shrink-0 text-muted" aria-hidden /> : <Link2 size={16} className="mt-0.5 shrink-0 text-muted" aria-hidden />}
                 <div className="min-w-0 flex-1">
-                  <p className="break-words text-sm font-medium">{e.fileName ?? e.referenceText}</p>
+                  <p className="break-words font-medium">{e.kind === "file" ? e.originalName : e.referenceText}</p>
                   <p className="text-xs text-muted">
-                    {e.uploadedByName} · {formatDateTime(e.uploadedAt, locale)}
-                    {e.heldByOther && <> · {t("heldByOther")}: {e.contributor} ({e.consentRef})</>}
+                    {tc(e.evidenceClass)} · {e.uploadedBy.name} · {formatDateTime(e.uploadedAt, locale)}
+                    {e.provenance === "measured" && ` · ${t("measured")}`}
                   </p>
                   <div className="mt-1 flex flex-wrap gap-1">
-                    <Badge tone="primary">{tc(e.evidenceClass)}</Badge>
-                    {e.personalDataFlag && <Badge tone="danger">{t("aiPersonal")}</Badge>}
+                    {e.status !== "active" && <StatusBadge status={e.status} />}
+                    {e.containsPersonalData && <Badge tone="amber">{t("personal")}</Badge>}
+                    {e.ai && <Badge tone="violet" icon={Bot}>{t(`ai.${e.ai.status}`)}</Badge>}
                   </div>
+                  {e.withdrawnReason && <p className="mt-1 text-xs text-muted">{t("withdrawnBecause", { reason: e.withdrawnReason })}</p>}
+                  {e.containsPersonalData && <p className="mt-1 text-xs text-muted">{e.retentionRule}</p>}
                 </div>
                 <div className="flex shrink-0 gap-1">
-                  {e.kind === "file" && !isDemo() && (
-                    <a href={fileUrl(`/evidence/${e.id}/file`)} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-subtle" aria-label={`${tApp("download")} ${e.fileName}`}>
-                      <Download size={15} />
+                  {e.kind === "file" && e.status === "active" && (
+                    <a href={fileUrl("downloadEvidence", { params: { id: e.id } })} className="inline-flex h-[30px] items-center gap-1 rounded-lg border border-line-strong px-2 text-xs hover:bg-subtle">
+                      <Download size={14} aria-hidden /> {tApp("download")}
                     </a>
                   )}
-                  {canWrite && (
-                    <button onClick={() => void remove(e.id)} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger" aria-label={`${tApp("remove")} ${e.fileName ?? e.referenceText}`}>
-                      <Trash2 size={15} />
-                    </button>
+                  {canWrite && e.status === "active" && (
+                    <Button size="sm" variant="ghost" icon={XCircle} onClick={() => setWithdrawing(e.id)}>{t("withdraw")}</Button>
                   )}
                 </div>
               </div>
-              {e.kind === "file" && e.aiStatus !== "off" && (
-                <div className="mt-3 rounded-lg bg-subtle p-3 text-sm">
-                  <p className="flex items-center gap-2 text-xs font-medium text-muted">
-                    <Bot size={14} aria-hidden /> {t("ai")} <StatusBadge status={e.aiStatus} />
-                    {canWrite && aiEnabled && ["done", "failed"].includes(e.aiStatus) && (
-                      <button onClick={() => void rerun(e.id)} className="ml-auto flex items-center gap-1 text-primary hover:underline">
-                        <RefreshCw size={12} aria-hidden /> {t("aiRerun")}
-                      </button>
-                    )}
-                  </p>
-                  {e.aiStatus === "done" && e.aiResult && (
-                    <div className="mt-2 flex flex-col gap-1 leading-6">
-                      <p>{e.aiResult.summary}</p>
-                      {e.aiResult.stepsSupported && e.aiResult.stepsSupported.some(Boolean) && (
-                        <p className="text-muted">{t("aiSupports", { list: e.aiResult.stepsSupported.map((v, i) => (v ? `${i + 2}` : null)).filter(Boolean).join(", ") })}</p>
-                      )}
-                      {e.aiResult.suggestedClass && <p className="text-muted">{t("aiSuggests", { cls: tc(e.aiResult.suggestedClass) })}</p>}
-                      {e.aiResult.personalData && <p className="text-[#8a3a28]">{t("aiPersonal")}</p>}
-                      {e.aiResult.caveats && <p className="text-xs text-muted">{e.aiResult.caveats}</p>}
-                      {e.aiResult.reusedFrom && <p className="text-xs text-muted">{t("aiReused")}</p>}
-                      <p className="text-xs text-muted">{t("aiAdvisory")}</p>
-                    </div>
-                  )}
-                  {e.aiStatus === "failed" && e.aiResult?.error && <p className="mt-2 text-xs text-muted">{e.aiResult.error}</p>}
+              {withdrawing === e.id && (
+                <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <Field label={t("withdrawReason")} htmlFor={`reason-${e.id}`} className="flex-1">
+                    <Input id={`reason-${e.id}`} compact value={reason} onChange={(ev) => setReason(ev.target.value)} />
+                  </Field>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={busy || reason.trim().length < 3}
+                    onClick={() =>
+                      void run(() => call("withdrawEvidence", { params: { id: e.id }, body: { reason } })).then((ok) => {
+                        if (ok) {
+                          setWithdrawing(null);
+                          setReason("");
+                        }
+                      })
+                    }
+                  >
+                    {t("withdraw")}
+                  </Button>
                 </div>
               )}
             </li>
           ))}
         </ul>
-        {canWrite && !mode && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" icon={Upload} onClick={() => setMode("file")}>{t("addFile")}</Button>
-            <Button variant="secondary" size="sm" icon={Link2} onClick={() => setMode("reference")}>{t("addReference")}</Button>
-          </div>
-        )}
-        {canWrite && mode && (
-          <form onSubmit={add} className="flex flex-col gap-3 rounded-lg border border-line bg-subtle p-3">
-            {mode === "file" ? (
-              <Field label={t("addFile")} htmlFor="evidence-file" hint={t("fileHint", { mb: maxMb })}>
-                <input id="evidence-file" ref={fileInput} type="file" required accept=".pdf,.docx,.xlsx,.pptx,.csv,.txt,.png,.jpg,.jpeg" className="text-sm" />
-              </Field>
-            ) : (
-              <Field label={t("referenceText")} htmlFor="evidence-ref" hint={t("referenceHint")}>
-                <Textarea id="evidence-ref" required minLength={3} value={reference} onChange={(e) => setReference(e.target.value)} className="min-h-16 bg-white" />
-              </Field>
-            )}
-            <Field label={t("evidenceClass")} htmlFor="evidence-class">
-              <Select id="evidence-class" compact value={cls} onChange={(e) => setCls(e.target.value as EvidenceClass)}>
-                {EVIDENCE_CLASSES.map((c) => (
-                  <option key={c} value={c}>{tc(c)}</option>
-                ))}
-              </Select>
-            </Field>
-            <Checkbox checked={heldByOther} onChange={setHeldByOther}>{t("heldByOther")}</Checkbox>
-            {heldByOther && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={t("contributor")} htmlFor="contributor">
-                  <Input id="contributor" compact required value={contributor} onChange={(e) => setContributor(e.target.value)} />
-                </Field>
-                <Field label={t("consentRef")} htmlFor="consent" hint={t("consentHint")}>
-                  <Input id="consent" compact required value={consentRef} onChange={(e) => setConsentRef(e.target.value)} />
-                </Field>
-              </div>
-            )}
-            <div className="flex gap-2">
-              <Button type="submit" size="sm" disabled={busy}>{busy ? tApp("saving") : tApp("save")}</Button>
-              <Button size="sm" variant="ghost" onClick={reset}>{tApp("cancel")}</Button>
+        {canWrite &&
+          (mode === null ? (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" icon={Upload} onClick={() => setMode("file")}>{t("addFile")}</Button>
+              <Button size="sm" variant="secondary" icon={Link2} onClick={() => setMode("reference")}>{t("addReference")}</Button>
             </div>
-          </form>
-        )}
+          ) : (
+            <form onSubmit={add} className="flex flex-col gap-3 rounded-lg border border-line bg-subtle p-3">
+              {mode === "file" ? (
+                <Field label={t("file")} htmlFor="evidence-file">
+                  <input id="evidence-file" ref={fileInput} type="file" className="text-sm" accept=".pdf,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg" />
+                </Field>
+              ) : (
+                <Field label={t("reference")} htmlFor="evidence-ref" hint={t("referenceHint")}>
+                  <Textarea id="evidence-ref" value={reference} onChange={(e) => setReference(e.target.value)} />
+                </Field>
+              )}
+              <Field label={t("class")} htmlFor="evidence-class" hint={t(`classHint.${cls}`)}>
+                <Select id="evidence-class" compact value={cls} onChange={(e) => setCls(e.target.value as EvidenceClass)}>
+                  {EVIDENCE_CLASSES.map((c) => (
+                    <option key={c} value={c}>{tc(c)}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Checkbox checked={personal} onChange={setPersonal}>{t("personalCheck")}</Checkbox>
+              <div className="flex gap-2">
+                <Button type="submit" size="sm" disabled={busy || (mode === "reference" && reference.trim().length < 3)}>{t("add")}</Button>
+                <Button size="sm" variant="ghost" onClick={reset}>{tApp("cancel")}</Button>
+              </div>
+            </form>
+          ))}
       </div>
     </Section>
   );

@@ -1,167 +1,221 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Plus, RotateCcw, Save, Trash2 } from "lucide-react";
-import { Badge, Button, Input, PageHeader, Section, Select, Switch, Textarea } from "@/components/ui";
-import { ErrorBox, Loading } from "@/components/common";
-import { api } from "@/lib/api";
-import { useApi } from "@/lib/use-api";
+import { Bot, Save } from "lucide-react";
+import { Badge, Button, Checkbox, Field, Input, PageHeader, Section, Select, Textarea } from "@/components/ui";
+import { ErrorBox, Loading, Notice } from "@/components/common";
+import { call } from "@/lib/api";
+import { useCall } from "@/lib/use-api";
 import { useSession } from "@/lib/session";
+import type { Settings } from "@/lib/types";
 
-type Value = unknown;
-type Settings = Record<string, Value>;
-
-/** Where each open point is recorded in the clarification log. */
-const LOG: Record<string, number> = {
-  "scoring.medianDecimals": 5,
-  "scoring.weakestSegmentRule": 8,
-  "scoring.categories": 9,
-  "confidence.reviewerMayOverride": 13,
-  "governance.permissionRequired": 24,
-  "plan.ownersRequired": 47,
-};
-const CHOICES: Record<string, string[]> = {
-  "governance.signoffBody": ["central-bank", "joint-committee", "other"],
-  "review.defaultMode": ["maker-checker", "single"],
-};
-const GROUPS = [
-  ["scoring.medianDecimals", "scoring.weakestSegmentRule", "scoring.categories", "scoring.bands", "confidence.reviewerMayOverride"],
-  ["governance.permissionRequired", "governance.signoffBody", "review.defaultMode", "plan.ownersRequired"],
-  ["ai.enabled", "ai.model", "uploads.maxMb", "retention.years", "retention.freeTextNote", "security.idleMinutes", "security.maxConcurrentUsers"],
-  ["evidence.marketReports"],
-];
-/** The one setting an assessment lead keeps. */
-const LEAD_KEYS = ["evidence.marketReports"];
-
-function RowsEditor({ value, onChange, columns }: { value: Record<string, unknown>[]; onChange: (v: Record<string, unknown>[]) => void; columns: { key: string; type: "text" | "number" }[] }) {
-  const tApp = useTranslations("app");
+/** Workspace settings (IT administrators). Each section saves only its own keys; every change is audited. */
+export default function SettingsPage() {
   const t = useTranslations("settings");
-  return (
-    <div className="flex flex-col gap-2">
-      {value.map((row, i) => (
-        <div key={i} className="flex gap-2">
-          {columns.map((c) => (
-            <Input
-              key={c.key}
-              compact
-              aria-label={`${c.key} ${i + 1}`}
-              type={c.type}
-              value={String(row[c.key] ?? "")}
-              onChange={(e) => onChange(value.map((r, j) => (j === i ? { ...r, [c.key]: c.type === "number" ? Number(e.target.value) : e.target.value } : r)))}
-              className={c.type === "number" ? "w-24" : "flex-1"}
-            />
-          ))}
-          <button type="button" onClick={() => onChange(value.filter((_, j) => j !== i))} aria-label={`${tApp("remove")} ${i + 1}`} className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger">
-            <Trash2 size={15} />
-          </button>
-        </div>
-      ))}
-      <div>
-        <Button size="sm" variant="secondary" icon={Plus} onClick={() => onChange([...value, Object.fromEntries(columns.map((c) => [c.key, c.type === "number" ? 1 : ""]))])}>
-          {t("addRow")}
-        </Button>
-      </div>
+  const tApp = useTranslations("app");
+  const { can } = useSession();
+  const settings = useCall("getSettings", can("settings.manage") ? {} : null);
+  const ai = useCall("getAiStatus", can("settings.manage") ? {} : null);
+  const weightSets = useCall("listWeightSets", can("library.read") ? {} : null);
+  const configs = useCall("listScoringConfigs", can("library.read") ? {} : null);
+  const libraries = useCall("listLibraryVersions", can("library.read") ? {} : null);
+  const [draft, setDraft] = useState<Settings | null>(null);
+  const [capText, setCapText] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => {
+    if (settings.data) {
+      setDraft(settings.data);
+      setCapText(JSON.stringify(settings.data.cap, null, 2));
+    }
+  }, [settings.data]);
+  if (!can("settings.manage")) return <ErrorBox error={tApp("noAccess")} />;
+  if (!draft) return settings.error ? <ErrorBox error={settings.error} onRetry={settings.reload} /> : <Loading />;
+  const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setDraft((d) => (d ? { ...d, [key]: value } : d));
+  const save = async (section: string, keys: (keyof Settings)[], extra: Partial<Settings> = {}) => {
+    setBusy(section);
+    setError(null);
+    setSaved(null);
+    try {
+      const body = Object.fromEntries(keys.map((k) => [k, extra[k] ?? draft[k]])) as Partial<Settings>;
+      const next = await call("updateSettings", { body });
+      setDraft(next);
+      setCapText(JSON.stringify(next.cap, null, 2));
+      setSaved(section);
+      if (keys.includes("ai")) await ai.reload();
+    } catch (e) {
+      setError(e as Error);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const SaveButton = ({ section, keys, extra }: { section: string; keys: (keyof Settings)[]; extra?: () => Partial<Settings> }) => (
+    <div className="flex items-center gap-3">
+      <Button size="sm" icon={Save} disabled={busy !== null} onClick={() => {
+        try {
+          void save(section, keys, extra?.() ?? {});
+        } catch (e) {
+          setError(e as Error);
+        }
+      }}>
+        {busy === section ? tApp("saving") : tApp("save")}
+      </Button>
+      {saved === section && <span className="text-xs text-muted">{tApp("saved")}</span>}
     </div>
+  );
+  const keysOfWeights = [...new Set((weightSets.data?.items ?? []).map((w) => w.key))];
+  const keysOfConfigs = [...new Set((configs.data?.items ?? []).map((c) => c.key))];
+  return (
+    <>
+      <PageHeader title={t("title")} description={t("intro")} />
+      <div className="flex max-w-4xl flex-col gap-5">
+        <ErrorBox error={error} />
+
+        <Section title={t("programme")} description={t("programmeIntro")}>
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t("standardWeights")} htmlFor="std" hint={t("standardWeightsHint")}>
+                <Select id="std" value={draft.weights.standard} onChange={(e) => set("weights", { ...draft.weights, standard: e.target.value })}>
+                  {[...new Set([draft.weights.standard, ...keysOfWeights])].map((k) => <option key={k} value={k}>{k}</option>)}
+                </Select>
+              </Field>
+              <div className="flex items-end pb-2">
+                <Checkbox checked={draft.weights.allowNonStandard} onChange={(v) => set("weights", { ...draft.weights, allowNonStandard: v })}>{t("allowNonStandard")}</Checkbox>
+              </div>
+              <Field label={t("cadence")} htmlFor="cadence" hint={t("cadenceHint")}>
+                <Select id="cadence" value={draft.cycle.cadence} onChange={(e) => set("cycle", { cadence: e.target.value as Settings["cycle"]["cadence"] })}>
+                  <option value="annual">{t("cadences.annual")}</option>
+                  <option value="semiannual">{t("cadences.semiannual")}</option>
+                </Select>
+              </Field>
+              <Field label={t("effortTarget")} htmlFor="effort" hint={t("effortTargetHint")}>
+                <Input id="effort" inputMode="decimal" value={String(draft.effortTargetHours)} onChange={(e) => set("effortTargetHours", Number(e.target.value) || draft.effortTargetHours)} />
+              </Field>
+              <Field label={t("defaultLibrary")} htmlFor="deflib" hint={t("defaultLibraryHint")}>
+                <Select id="deflib" value={draft.defaults.libraryVersion ?? ""} onChange={(e) => set("defaults", { ...draft.defaults, libraryVersion: e.target.value || null })}>
+                  <option value="">{t("highestVersion")}</option>
+                  {libraries.data?.items.map((l) => <option key={l.id} value={`${l.libraryKey}@${l.version}`}>{l.libraryKey}@{l.version}</option>)}
+                </Select>
+              </Field>
+              <Field label={t("defaultScoring")} htmlFor="defsc" hint={t("defaultScoringHint")}>
+                <Select id="defsc" value={draft.defaults.scoringConfig} onChange={(e) => set("defaults", { ...draft.defaults, scoringConfig: e.target.value })}>
+                  {[...new Set([draft.defaults.scoringConfig, ...keysOfConfigs])].map((k) => <option key={k} value={k}>{k}</option>)}
+                </Select>
+              </Field>
+            </div>
+            <SaveButton section="programme" keys={["weights", "cycle", "effortTargetHours", "defaults"]} />
+          </div>
+        </Section>
+
+        <Section title={t("cap")} description={t("capIntro")}>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm">
+              {draft.cap.source} · {t("templates", { count: draft.cap.templates.length })}
+              {draft.cap.source.startsWith("DEMO") && <Badge tone="amber" className="ml-2">DEMO</Badge>}
+            </p>
+            <ul className="flex flex-col gap-1 text-xs text-muted">
+              {draft.cap.templates.map((tpl, i) => (
+                <li key={i}>
+                  {tpl.match.dimension ? t("forDimension", { code: tpl.match.dimension }) : tpl.match.domain ? t("forDomain", { code: tpl.match.domain }) : t("forDefault")} · {tpl.owner ?? "—"} · {t("targetDays", { days: tpl.targetDays })}
+                  {tpl.playbookRef && ` · ${tpl.playbookRef}`}
+                </li>
+              ))}
+            </ul>
+            <details>
+              <summary className="cursor-pointer text-sm text-primary">{t("editJson")}</summary>
+              <Field label={t("capJson")} htmlFor="cap" hint={t("capJsonHint")}>
+                <Textarea id="cap" rows={16} className="font-mono text-xs" value={capText} onChange={(e) => setCapText(e.target.value)} />
+              </Field>
+              <div className="mt-2">
+                <SaveButton section="cap" keys={["cap"]} extra={() => ({ cap: JSON.parse(capText) as Settings["cap"] })} />
+              </div>
+            </details>
+          </div>
+        </Section>
+
+        <Section title={t("ai")} description={t("aiIntro")}>
+          <div className="flex flex-col gap-3">
+            {ai.data && (
+              <Notice tone={ai.data.runtimeReachable && ai.data.modelPresent ? "ok" : "warn"}>
+                <span className="flex items-center gap-2"><Bot size={16} aria-hidden /> {t("aiModel", { model: ai.data.model, provider: ai.data.provider })}</span>
+                <span className="block text-xs">{ai.data.runtimeReachable ? (ai.data.modelPresent ? t("aiReady") : t("aiNoModel", { model: ai.data.model })) : t("aiUnreachable")}</span>
+              </Notice>
+            )}
+            <Checkbox checked={draft.ai.enabled} onChange={(v) => set("ai", { ...draft.ai, enabled: v })}>{t("aiEnabled")}</Checkbox>
+            <Checkbox checked={draft.ai.actionDrafts} onChange={(v) => set("ai", { ...draft.ai, actionDrafts: v })}>{t("aiDrafts")}</Checkbox>
+            <SaveButton section="ai" keys={["ai"]} />
+          </div>
+        </Section>
+
+        <Section title={t("governance")}>
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t("authority")} htmlFor="authority">
+                <Select id="authority" value={draft.jurisdiction.signoffAuthority} onChange={(e) => set("jurisdiction", { ...draft.jurisdiction, signoffAuthority: e.target.value as Settings["jurisdiction"]["signoffAuthority"] })}>
+                  <option value="central_bank">{t("authorities.central_bank")}</option>
+                  <option value="joint_committee">{t("authorities.joint_committee")}</option>
+                </Select>
+              </Field>
+              <Field label={t("country")} htmlFor="country">
+                <Input id="country" maxLength={2} value={draft.jurisdiction.countryCode ?? ""} onChange={(e) => set("jurisdiction", { ...draft.jurisdiction, countryCode: e.target.value.toUpperCase() || null })} />
+              </Field>
+              <Field label={t("reviewMode")} htmlFor="reviewMode">
+                <Select id="reviewMode" value={draft.reviewDefaults.mode} onChange={(e) => set("reviewDefaults", { mode: e.target.value as Settings["reviewDefaults"]["mode"] })}>
+                  <option value="maker_checker">{t("reviewModes.maker_checker")}</option>
+                  <option value="single">{t("reviewModes.single")}</option>
+                </Select>
+              </Field>
+              <Field label={t("importRule")} htmlFor="importRule">
+                <Select id="importRule" value={draft.importConflictRule} onChange={(e) => set("importConflictRule", e.target.value as Settings["importConflictRule"])}>
+                  {(["online_wins_and_report", "manual_all", "newer_wins"] as const).map((r) => <option key={r} value={r}>{t(`importRules.${r}`)}</option>)}
+                </Select>
+              </Field>
+            </div>
+            <Checkbox checked={draft.jurisdiction.permissionRequired} onChange={(v) => set("jurisdiction", { ...draft.jurisdiction, permissionRequired: v })}>{t("permissionRequired")}</Checkbox>
+            <Checkbox checked={draft.allowCloseUnvalidated} onChange={(v) => set("allowCloseUnvalidated", v)}>{t("allowCloseUnvalidated")}</Checkbox>
+            <Checkbox checked={draft.actionOwnersRequired} onChange={(v) => set("actionOwnersRequired", v)}>{t("actionOwnersRequired")}</Checkbox>
+            <SaveButton section="governance" keys={["jurisdiction", "reviewDefaults", "importConflictRule", "allowCloseUnvalidated", "actionOwnersRequired"]} />
+          </div>
+        </Section>
+
+        <Section title={t("workspace")}>
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              {(["en", "fr", "pt"] as const).map((l) => (
+                <Field key={l} label={t("marking", { language: l.toUpperCase() })} htmlFor={`mark-${l}`}>
+                  <Input id={`mark-${l}`} value={draft.confidentialityMarking[l]} onChange={(e) => set("confidentialityMarking", { ...draft.confidentialityMarking, [l]: e.target.value })} />
+                </Field>
+              ))}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <NumberField label={t("maxUsers")} value={draft.maxConcurrentUsers} onChange={(v) => set("maxConcurrentUsers", v)} />
+              <NumberField label={t("idleMinutes")} value={draft.session.idleMinutes} onChange={(v) => set("session", { ...draft.session, idleMinutes: v })} />
+              <NumberField label={t("absoluteHours")} value={draft.session.absoluteHours} onChange={(v) => set("session", { ...draft.session, absoluteHours: v })} />
+              <NumberField label={t("invitationHours")} value={draft.invitationExpiryHours} onChange={(v) => set("invitationExpiryHours", v)} />
+              <NumberField label={t("resultsYears")} value={draft.retention.resultsYears} onChange={(v) => set("retention", { ...draft.retention, resultsYears: v })} />
+              <NumberField label={t("evidenceYears")} value={draft.retention.evidenceYears} onChange={(v) => set("retention", { ...draft.retention, evidenceYears: v })} />
+            </div>
+            <Field label={t("defaultLanguage")} htmlFor="deflang">
+              <Select id="deflang" value={draft.defaultLanguage} onChange={(e) => set("defaultLanguage", e.target.value as Settings["defaultLanguage"])}>
+                <option value="en">English</option>
+                <option value="fr">Français</option>
+                <option value="pt">Português</option>
+              </Select>
+            </Field>
+            <SaveButton section="workspace" keys={["confidentialityMarking", "maxConcurrentUsers", "session", "invitationExpiryHours", "retention", "defaultLanguage"]} />
+          </div>
+        </Section>
+      </div>
+    </>
   );
 }
 
-/** The market's settings, each an open point the programme is still confirming (clarification log). */
-export default function SettingsPage() {
-  const t = useTranslations("settings");
-  const ta = useTranslations("assessments");
-  const tApp = useTranslations("app");
-  const { can } = useSession();
-  const { data, error, loading, reload } = useApi<{ settings: Settings; defaults: Settings }>("/settings");
-  const [draft, setDraft] = useState<Settings>({});
-  const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  useEffect(() => {
-    if (data) setDraft(data.settings);
-  }, [data]);
-  const admin = can("settings.manage");
-  if (!admin && !can("assessments.manage")) return <ErrorBox error={tApp("noAccess")} />;
-  if (loading && !data) return <Loading />;
-  if (error || !data) return <ErrorBox error={error} onRetry={reload} />;
-  const same = (a: Value, b: Value) => JSON.stringify(a) === JSON.stringify(b);
-  const put = async (key: string, value: Value | undefined) => {
-    setBusyKey(key);
-    setSaveError(null);
-    try {
-      const clean = key === "evidence.marketReports" && Array.isArray(value) ? value.filter((v) => String(v).trim()) : value;
-      await api(`/settings/${encodeURIComponent(key)}`, { method: "PUT", body: clean === undefined ? {} : { value: clean } });
-      await reload();
-    } catch (e) {
-      setSaveError(`${key}: ${(e as Error).message}`);
-    } finally {
-      setBusyKey(null);
-    }
-  };
-  // Until the draft is filled, show the stored values.
-  const current = (key: string) => (key in draft ? draft[key] : data.settings[key]);
-  const control = (key: string) => {
-    const value = current(key);
-    const fallback = data.defaults[key];
-    const set = (v: Value) => setDraft((d) => ({ ...d, [key]: v }));
-    if (CHOICES[key])
-      return (
-        <Select compact className="w-72" aria-label={t(`keys.${key.replace(/\./g, "_")}` as never)} value={String(value)} onChange={(e) => set(e.target.value)}>
-          {CHOICES[key].map((c) => <option key={c} value={c}>{ta.has(c) ? ta(c as never) : c}</option>)}
-        </Select>
-      );
-    if (typeof fallback === "boolean") return <Switch checked={Boolean(value)} onChange={set} label={value ? tApp("yes") : tApp("no")} />;
-    if (typeof fallback === "number" || fallback === null)
-      return (
-        <Input compact type="number" min={0} className="w-32" aria-label={t(`keys.${key.replace(/\./g, "_")}` as never)} value={value === null || value === undefined ? "" : String(value)} onChange={(e) => set(e.target.value === "" ? null : Number(e.target.value))} />
-      );
-    if (key === "scoring.categories")
-      return <RowsEditor value={value as Record<string, unknown>[]} onChange={set} columns={[{ key: "key", type: "text" }, { key: "name", type: "text" }, { key: "level", type: "number" }]} />;
-    if (key === "evidence.marketReports")
-      return (
-        <RowsEditor
-          value={((value as string[]) ?? []).map((name) => ({ name }))}
-          onChange={(rows) => set(rows.map((row) => String(row.name ?? "")).filter((name, i, all) => name.trim() || i === all.length - 1))}
-          columns={[{ key: "name", type: "text" }]}
-        />
-      );
-    if (key === "scoring.bands") return <RowsEditor value={value as Record<string, unknown>[]} onChange={set} columns={[{ key: "name", type: "text" }, { key: "min", type: "number" }]} />;
-    if (key === "retention.freeTextNote") return <Textarea aria-label={t(`keys.${key.replace(/\./g, "_")}` as never)} value={String(value ?? "")} onChange={(e) => set(e.target.value)} className="min-h-16" />;
-    return <Input compact className="w-72" aria-label={t(`keys.${key.replace(/\./g, "_")}` as never)} value={String(value ?? "")} onChange={(e) => set(e.target.value)} />;
-  };
+function NumberField({ label, value, onChange }: { label: ReactNode; value: number; onChange: (v: number) => void }) {
+  const id = `n-${String(label).replace(/\W+/g, "-")}`;
   return (
-    <>
-      <PageHeader title={t("title")} description={admin ? t("intro") : t("leadIntro")} />
-      <div className="flex flex-col gap-5">
-        <ErrorBox error={saveError} />
-        {GROUPS.map((group) => (admin ? group : group.filter((key) => LEAD_KEYS.includes(key)))).filter((group) => group.length > 0).map((keys, gi) => (
-          <Section key={gi}>
-            <ul className="divide-y divide-line/70">
-              {keys.map((key) => {
-                const changed = !same(data.settings[key], data.defaults[key]);
-                const pending = !same(current(key), data.settings[key]);
-                return (
-                  <li key={key} className="flex flex-col gap-3 py-3 lg:flex-row lg:items-start">
-                    <div className="min-w-0 lg:w-[42%]">
-                      <p className="text-sm font-medium">{t(`keys.${key.replace(/\./g, "_")}` as never)}</p>
-                      <p className="mt-1 flex flex-wrap gap-1">
-                        <Badge>{key}</Badge>
-                        {LOG[key] && <Badge tone="violet">{t("log", { n: LOG[key] })}</Badge>}
-                        {changed ? <Badge tone="amber">{t("changed")}</Badge> : <Badge tone="success">{t("default")}</Badge>}
-                      </p>
-                    </div>
-                    <div className="min-w-0 flex-1">{control(key)}</div>
-                    <div className="flex gap-2">
-                      <Button size="sm" icon={Save} disabled={!pending || busyKey === key} onClick={() => void put(key, current(key))}>{tApp("save")}</Button>
-                      <Button size="sm" variant="ghost" icon={RotateCcw} disabled={!changed || busyKey === key} onClick={() => void put(key, undefined)} title={t("reset")}>
-                        <span className="sr-only">{t("reset")}</span>
-                      </Button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </Section>
-        ))}
-      </div>
-    </>
+    <Field label={String(label)} htmlFor={id}>
+      <Input id={id} inputMode="numeric" value={String(value)} onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, "")) || 0)} />
+    </Field>
   );
 }

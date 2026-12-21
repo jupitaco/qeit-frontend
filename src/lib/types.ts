@@ -1,37 +1,43 @@
-import type { Assessment } from "./api";
+import type { z } from "zod";
+import type * as D from "@/contracts/domain";
+import type * as L from "@/contracts/library";
+import type * as S from "@/contracts/score";
+import type { Result } from "./api";
 
-export type DomainResult = { index: number; name: string; short: string; question: string; level: number | null; score: number | null; rated: number; dimensions: number };
-export type DimensionResult = {
-  code: string; name: string; domain: number; principle: number; question: string; score: number | null; levelName: string | null; rule: string;
-  floor: { criterionId: string; score: number } | null; heldBy: { criterionId: string; segment: string; level: number; unheld: number } | null; rated: number; asked: number;
-};
-export type CriterionResult = {
-  id: string; dimensionCode: string; title: string; metric: boolean; level: number | null; metricLevel: number | null; measured: number | null;
-  measure: { name: string; unit: string; higherIsBetter: boolean; reference: number | null; highBand: number; calibrated: boolean } | null;
-  combined: number | null; ceiling: number | null; score: number | null; capped: boolean; confidence: string | null; category: string | null;
-  evidenceClass: string | null; notAssessable: boolean; status: string; fromOperationalData: boolean;
-  segments: { name: string; kind: string; level: number | null; material: boolean; missingReason?: string | null }[];
-};
-export type PlanItem = {
-  id: string; dimensionCode: string; domain: number; score: number; target: number; priority: "high" | "medium" | "low"; kind: string; effort: "low" | "medium" | "high";
-  intervention: string; months: number; causes: { kind: string; criterionId: string; score: number | null; detail: Record<string, unknown> }[];
-  ownerName: string | null; ownerUserId: string | null; raciRole: string | null; targetDate: string | null; status: string; playbookRef: string | null; notes: string;
-};
-export type Provenance = {
-  libraryVersion: string; libraryPublishedOn: string; weights: number[] | null; rule: { dimension: string; composite: string }; settings: Record<string, unknown>;
-  signoffBody: string; signedOffAt: string | null; signedOffBy: string | null; closedAt: string | null;
-};
-export type Results = {
-  assessmentId: string; title: string; cycleType: string; status: string; official: boolean; computedAt: string; provenance: Provenance;
-  composite: number | null; band: string | null; domains: DomainResult[]; dimensions: DimensionResult[]; criteria: CriterionResult[];
-  topThree: string[]; priorityMap: { code: string; gap: number; effort: string; priority: string; domain: number }[]; plan: PlanItem[];
-  projectedComposite: number | null; counts: { asked: number; answered: number; approved: number; notAssessable: number; rated: number };
-};
-export type Dashboard = {
-  role: string;
-  assessments: (Assessment & { myDimensions: string[] | null })[];
-  headline: {
-    assessmentId: string; title: string; composite: number | null; band: string | null; official: boolean; domains: DomainResult[];
-    topThree: (DimensionResult | undefined)[]; plan: PlanItem[]; provenance: Provenance;
-  } | null;
-};
+/** Shapes from the backend contract, as the API sends them. */
+export type Me = z.output<typeof D.Me>;
+export type Assessment = z.output<typeof D.Assessment>;
+export type AssessmentSummary = z.output<typeof D.AssessmentSummary>;
+export type ResponseView = z.output<typeof D.ResponseView>;
+export type MetricValue = z.output<typeof D.MetricValue>;
+export type Segment = z.output<typeof D.Segment>;
+export type EvidenceMeta = z.output<typeof D.EvidenceMeta>;
+export type Action = z.output<typeof D.Action>;
+export type ReportData = z.output<typeof D.ReportData>;
+export type Summary = z.output<typeof D.Summary>;
+export type Settings = z.output<typeof D.Settings>;
+export type CapTemplate = z.output<typeof D.CapTemplate>;
+export type Member = z.output<typeof D.Member>;
+export type Invitation = z.output<typeof D.Invitation>;
+export type AdminUser = z.output<typeof D.AdminUser>;
+export type Institution = z.output<typeof D.Institution>;
+export type AuditEntry = z.output<typeof D.AuditEntry>;
+export type ExportJob = z.output<typeof D.ExportJob>;
+export type ImportJob = z.output<typeof D.ImportJob>;
+export type ReviewQueueItem = z.output<typeof D.ReviewQueueItem>;
+export type DashboardCard = z.output<typeof D.DashboardCard>;
+export type AiStatus = z.output<typeof D.AiStatus>;
+export type LibrarySlice = z.output<typeof L.LibrarySlice>;
+export type DimensionView = z.output<typeof L.DimensionView>;
+export type CriterionView = z.output<typeof L.CriterionView>;
+export type IndicatorView = z.output<typeof L.IndicatorView>;
+export type RatingTrace = z.output<typeof S.RatingTrace>;
+export type CriterionTrace = z.output<typeof S.CriterionTrace>;
+export type ScoreResult = z.output<typeof S.ScoreResult>;
+export type Full = Result<"getAssessmentFull">;
+export type AssessmentRole = Me["memberships"][number]["role"];
+export type EvidenceClass = EvidenceMeta["evidenceClass"];
+export type Category = NonNullable<ResponseView["qualitativeCategory"]>;
+
+export const EVIDENCE_CLASSES: EvidenceClass[] = ["independently_verified", "operationally_evidenced", "documented", "self_declared"];
+export const RATED_CATEGORIES: Category[] = ["observed", "broadly_observed", "partly_observed", "not_observed"];

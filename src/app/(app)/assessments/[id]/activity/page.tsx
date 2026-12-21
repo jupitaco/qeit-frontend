@@ -1,20 +1,14 @@
 "use client";
-import { useTranslations } from "next-intl";
-import { Section } from "@/components/ui";
+import { AuditTable, auditRow } from "@/components/audit-table";
 import { ErrorBox, Loading } from "@/components/common";
-import { AuditTable, type AuditRow } from "@/components/audit-table";
 import { useAssessment } from "@/lib/assessment-context";
-import { useApi } from "@/lib/use-api";
+import { useCall } from "@/lib/use-api";
 
+/** The audit trail of this assessment: every change and every refusal. */
 export default function ActivityPage() {
-  const t = useTranslations("activity");
   const { assessment } = useAssessment();
-  const { data, error, loading, reload } = useApi<{ audit: AuditRow[] }>(`/assessments/${assessment.id}/audit?limit=1000`);
-  if (loading && !data) return <Loading />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  return (
-    <Section title={t("title")}>
-      <AuditTable rows={data?.audit ?? []} />
-    </Section>
-  );
+  const audit = useCall("listAudit", { query: { assessmentId: assessment.id, limit: 500 } });
+  if (audit.loading && !audit.data) return <Loading />;
+  if (audit.error) return <ErrorBox error={audit.error} onRetry={audit.reload} />;
+  return <AuditTable rows={(audit.data?.items ?? []).map(auditRow)} />;
 }

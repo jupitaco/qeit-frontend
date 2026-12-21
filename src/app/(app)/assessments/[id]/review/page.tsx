@@ -1,167 +1,117 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { Check, CheckCheck, Undo2 } from "lucide-react";
-import { Badge, Button, Checkbox, EmptyState, Field, Section, Textarea } from "@/components/ui";
+import { Badge, Button, Checkbox, EmptyState, Field, Section, StatTile, Textarea } from "@/components/ui";
 import { ErrorBox, Loading, Notice } from "@/components/common";
-import { api, type Entry } from "@/lib/api";
-import { askedCriteria, useAssessment } from "@/lib/assessment-context";
-import { formatDateTime, formatScore } from "@/lib/format";
-import { useApi } from "@/lib/use-api";
-import { useSession } from "@/lib/session";
+import { call } from "@/lib/api";
+import { useAssessment } from "@/lib/assessment-context";
+import { formatDateTime } from "@/lib/format";
+import { useCall } from "@/lib/use-api";
 
-type Review = { id: string; criterionId: string; decision: string; reason: string | null; at: string; reviewer: string };
-type BatchResult = { actioned: string[]; skipped: { criterionId: string; reason: string }[] };
-type ReviewEntry = Entry & { createdBy?: string; updatedBy?: string };
-
-/** Approve or reject many entries in one step, with a record per entry (FR-QEIT-18, 19). */
+/** Approve or reject many entries in one action, with one record each (AC-QEIT-07, 36). Maker-checker is enforced by the server. */
 export default function ReviewPage() {
   const t = useTranslations("review");
-  const tc = useTranslations("classes");
   const te = useTranslations("entry");
   const tApp = useTranslations("app");
   const locale = useLocale();
-  const { user, can } = useSession();
-  const { assessment, library, reload } = useAssessment();
-  const entries = useApi<{ entries: ReviewEntry[] }>(`/assessments/${assessment.id}/entries`);
-  const past = useApi<{ reviews: Review[] }>(`/assessments/${assessment.id}/reviews`);
+  const { assessment, library, can, reload } = useAssessment();
+  const queue = useCall("getReviewQueue", { params: { id: assessment.id } });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<BatchResult | null>(null);
-  const titles = useMemo(
-    () => Object.fromEntries((library ? askedCriteria(library, assessment.cycleType) : []).map((c) => [c.id, c.title])),
-    [library, assessment.cycleType],
-  );
+  const [error, setError] = useState<Error | null>(null);
+  const [result, setResult] = useState<{ approved: number; rejected: number; refused: string[] } | null>(null);
   if (!can("review.decide")) return <ErrorBox error={tApp("noAccess")} />;
-  if (entries.loading && !entries.data) return <Loading />;
-  const waiting = (entries.data?.entries ?? [])
-    .filter((e) => e.status === "complete")
-    .sort((a, b) => a.criterionId.localeCompare(b.criterionId, undefined, { numeric: true }));
-  const makerChecker = assessment.reviewMode === "maker-checker";
-  const own = (e: ReviewEntry) => makerChecker && (e.updatedBy === user?.id || e.createdBy === user?.id);
-  const selectable = waiting.filter((e) => !own(e));
-  const toggle = (id: string, on: boolean) =>
-    setSelected((s) => {
-      const n = new Set(s);
-      if (on) n.add(id);
-      else n.delete(id);
-      return n;
-    });
-  const decide = async (decision: "approve" | "reject") => {
+  if (queue.loading && !queue.data) return <Loading />;
+  if (queue.error) return <ErrorBox error={queue.error} onRetry={queue.reload} />;
+  const items = queue.data?.items ?? [];
+  const decidable = items.filter((i) => i.canDecide);
+  const toggle = (id: string, on: boolean) => setSelected((s) => {
+    const next = new Set(s);
+    if (on) next.add(id);
+    else next.delete(id);
+    return next;
+  });
+  const decide = async (action: "approve" | "reject") => {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<BatchResult>(`/assessments/${assessment.id}/review`, {
-        body: { criterionIds: [...selected], decision, reason: decision === "reject" ? reason : undefined },
+      const res = await call("reviewBatch", { params: { id: assessment.id }, body: { items: [...selected].map((responseId) => ({ responseId, action, reason: action === "reject" ? reason : null })) } });
+      setResult({
+        approved: res.items.filter((i) => i.outcome === "approved").length,
+        rejected: res.items.filter((i) => i.outcome === "rejected").length,
+        refused: res.items.filter((i) => i.outcome === "refused").map((i) => i.reason ?? ""),
       });
-      setResult(r);
       setSelected(new Set());
       setReason("");
-      await Promise.all([entries.reload(), past.reload(), reload()]);
+      await Promise.all([queue.reload(), reload()]);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e as Error);
     } finally {
       setBusy(false);
     }
   };
-  const open = assessment.status === "in-progress";
-  const skipLabel = (reasonKey: string) => (t.has(`skipReasons.${reasonKey}`) ? t(`skipReasons.${reasonKey}` as never) : reasonKey);
+  const answer = (i: (typeof items)[number]) =>
+    i.notAssessable ? te("notAssessable") : i.ratingLevel ? te("levelN", { level: i.ratingLevel }) : i.qualitativeCategory ? `${library.qualitativeCategories.find((c) => c.key === i.qualitativeCategory)?.label ?? i.qualitativeCategory}${i.improvementLoopClosed ? ` · ${te("loopClosedShort")}` : ""}` : "—";
   return (
     <div className="flex flex-col gap-5">
-      <Section title={t("title")} description={t("intro")}>
-        <div className="flex flex-col gap-3">
-          {makerChecker && <Notice>{t("makerChecker")}</Notice>}
-          <ErrorBox error={error} />
-          {result && (
-            <Notice tone="ok">
-              {t("result", { actioned: result.actioned.length, skipped: result.skipped.length })}
-              {result.skipped.length > 0 && (
-                <span className="block text-xs">{result.skipped.map((s) => `${s.criterionId}: ${skipLabel(s.reason)}`).join(" · ")}</span>
-              )}
-            </Notice>
-          )}
-          {waiting.length === 0 ? (
-            <EmptyState icon={CheckCheck} title={t("empty")} body={t("intro")} />
-          ) : (
-            <>
-              <div className="flex items-center justify-between">
-                <Checkbox
-                  checked={selectable.length > 0 && selected.size === selectable.length}
-                  onChange={(v) => setSelected(v ? new Set(selectable.map((e) => e.criterionId)) : new Set())}
-                >
-                  {t("selectAll")}
-                </Checkbox>
-                <span className="text-sm text-muted" role="status">
-                  {t("selected", { count: selected.size })}
-                </span>
-              </div>
-              <ul className="divide-y divide-line/70 rounded-lg border border-line">
-                {waiting.map((e) => (
-                  <li key={e.criterionId} className="flex items-center gap-3 px-3 py-2">
-                    {own(e) ? (
-                      <span className="w-5" aria-hidden />
-                    ) : (
-                      <Checkbox checked={selected.has(e.criterionId)} onChange={(v) => toggle(e.criterionId, v)}>
-                        <span className="sr-only">
-                          {e.criterionId} {titles[e.criterionId]}
-                        </span>
-                      </Checkbox>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <Link href={`/assessments/${assessment.id}/criteria/${e.criterionId}`} className="text-sm text-primary hover:underline">
-                        <span className="tabular-nums text-muted">{e.criterionId}</span> {titles[e.criterionId]}
-                      </Link>
-                      <p className="text-xs text-muted">
-                        {e.notAssessable ? te("notAssessable") : `${te("finalScore")} ${formatScore(e.scored?.score, locale)}`} · {tc(e.evidenceClass)} ·{" "}
-                        {te("evidence")} {e.evidenceCount} · {e.updatedByName} · {formatDateTime(e.updatedAt, locale)}
-                      </p>
-                    </div>
-                    {own(e) && <Badge tone="amber">{t("own")}</Badge>}
-                  </li>
-                ))}
-              </ul>
-              {open && (
-                <div className="flex flex-col gap-3 rounded-lg bg-subtle p-3">
-                  <div>
-                    <Button icon={Check} disabled={busy || selected.size === 0} onClick={() => void decide("approve")}>
-                      {t("approve")}
-                    </Button>
-                  </div>
-                  <Field label={t("reason")} htmlFor="batchReason">
-                    <Textarea id="batchReason" className="min-h-16 bg-white" value={reason} onChange={(e) => setReason(e.target.value)} />
-                  </Field>
-                  <div>
-                    <Button variant="danger" icon={Undo2} disabled={busy || selected.size === 0 || !reason.trim()} onClick={() => void decide("reject")}>
-                      {t("return")}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
+      {queue.data && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <StatTile label={t("submitted")} value={queue.data.counts.submitted} />
+          <StatTile label={t("approved")} value={queue.data.counts.approved} />
+          <StatTile label={t("rejected")} value={queue.data.counts.rejected} />
+          <StatTile label={t("draft")} value={queue.data.counts.draft} />
         </div>
-      </Section>
-      <Section title={t("past")}>
-        {!past.data?.reviews.length ? (
-          <p className="text-sm text-muted">{t("noPast")}</p>
-        ) : (
-          <ul className="flex flex-col gap-1 text-sm">
-            {past.data.reviews.slice(0, 200).map((r) => (
-              <li key={r.id} className="flex flex-wrap gap-x-2">
-                <span className="tabular-nums text-muted">{r.criterionId}</span>
-                <span>{r.decision === "approve" ? te("approve") : te("return")}</span>
-                <span className="text-muted">
-                  · {r.reviewer} · {formatDateTime(r.at, locale)}
-                </span>
-                {r.reason && <span className="w-full text-xs text-muted">{r.reason}</span>}
+      )}
+      <ErrorBox error={error} />
+      {result && (
+        <Notice tone="ok">
+          {t("done", { approved: result.approved, rejected: result.rejected })}
+          {result.refused.length > 0 && <span className="block">{t("refused", { list: result.refused.join("; ") })}</span>}
+        </Notice>
+      )}
+      {items.length === 0 ? (
+        <EmptyState icon={CheckCheck} title={t("empty")} body={t("emptyBody")} />
+      ) : (
+        <Section
+          title={t("title")}
+          description={t("intro")}
+          action={<Checkbox checked={selected.size === decidable.length && decidable.length > 0} onChange={(on) => setSelected(on ? new Set(decidable.map((i) => i.responseId)) : new Set())}>{t("selectAll")}</Checkbox>}
+        >
+          <ul className="flex flex-col divide-y divide-line/70">
+            {items.map((i) => (
+              <li key={i.responseId} className="flex items-start gap-3 py-3">
+                <div className="pt-1">
+                  <Checkbox checked={selected.has(i.responseId)} onChange={(on) => toggle(i.responseId, on)}>
+                    <span className="sr-only">{i.criterionId}</span>
+                  </Checkbox>
+                </div>
+                <div className="min-w-0 flex-1 text-sm">
+                  <Link href={`/assessments/${assessment.id}/criteria/${i.criterionId}`} className="font-medium text-primary hover:underline">
+                    {i.criterionId} {i.title ?? ""}
+                  </Link>
+                  <p className="text-muted">{i.statement}</p>
+                  <p className="mt-1 text-xs text-muted">
+                    {answer(i)} · {te("confidence")}: {i.confidenceGrade ?? "—"} · {te("evidenceCount", { count: i.evidenceCount })} · {i.enteredBy.name} · {formatDateTime(i.enteredAt, locale)}
+                  </p>
+                  {!i.canDecide && i.reasonIfNot && <Badge tone="amber" className="mt-1">{i.reasonIfNot}</Badge>}
+                </div>
               </li>
             ))}
           </ul>
-        )}
-      </Section>
+          <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
+            <Field label={t("reason")} htmlFor="reason" hint={t("reasonHint")}>
+              <Textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button icon={Check} disabled={busy || selected.size === 0} onClick={() => void decide("approve")}>{t("approve", { count: selected.size })}</Button>
+              <Button variant="danger" icon={Undo2} disabled={busy || selected.size === 0 || !reason.trim()} onClick={() => void decide("reject")}>{t("reject", { count: selected.size })}</Button>
+            </div>
+          </div>
+        </Section>
+      )}
     </div>
   );
 }
