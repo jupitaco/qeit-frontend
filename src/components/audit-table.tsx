@@ -11,6 +11,18 @@ export type AuditRow = { id: number | string; at: string; actorLabel: string | n
 
 export const auditRow = (e: AuditEntry): AuditRow => ({ id: e.id, at: e.at, actorLabel: e.actor.name, action: e.action, outcome: e.outcome, reason: e.reason, assessmentId: e.assessmentId, detail: e.after ?? e.before });
 
+/** One audit entry in words, for Recent activity: "Submitted an answer for review · 1.1-C01". Unknown actions show their code. */
+export function useActivityLabel() {
+  const t = useTranslations("activity");
+  return (e: Pick<AuditEntry, "action" | "entityId" | "outcome">) => {
+    const key = `actions.${e.action.replace(/\./g, "_")}`;
+    const words = t.has(key) ? t(key) : e.action;
+    // Show what was changed when it reads well (a criterion code), not when it is an internal id.
+    const what = e.entityId && /^[0-9]+(\.[0-9]+)?-C[0-9]+$/.test(e.entityId) ? ` · ${e.entityId}` : "";
+    return `${words}${what}${e.outcome === "refused" ? ` (${t("refused")})` : ""}`;
+  };
+}
+
 /** The audit trail, read only, with a text filter (FR-QEIT-15, DR-QEIT-03). */
 export function AuditTable({ rows }: { rows: AuditRow[] }) {
   const t = useTranslations("activity");
@@ -28,8 +40,8 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
       {shown.length === 0 ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-white">
-          <table className="stack-mobile w-full min-w-[760px] text-sm">
+        <div className="overflow-x-auto rounded-[var(--radius-control)] border border-line bg-white" tabIndex={0}>
+          <table className="qt stack-mobile min-w-[760px]">
             <thead>
               <tr className="border-b border-line text-left text-xs text-muted">
                 <th className="px-3 py-2 font-normal">{t("when")}</th>

@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Bot, Save } from "lucide-react";
-import { Badge, Button, Checkbox, Field, Input, PageHeader, Section, Select, Textarea } from "@/components/ui";
+import { Bot, Save, ShieldCheck } from "lucide-react";
+import { Badge, Button, Checkbox, Field, Input, PageHeader, Section, Select, Textarea, ButtonLink } from "@/components/ui";
 import { ErrorBox, Loading, Notice } from "@/components/common";
 import { call } from "@/lib/api";
 import { useCall } from "@/lib/use-api";
@@ -12,6 +12,7 @@ import type { Settings } from "@/lib/types";
 /** Workspace settings (IT administrators). Each section saves only its own keys; every change is audited. */
 export default function SettingsPage() {
   const t = useTranslations("settings");
+  const tShell = useTranslations("shell");
   const tApp = useTranslations("app");
   const { can } = useSession();
   const settings = useCall("getSettings", can("settings.manage") ? {} : null);
@@ -68,7 +69,7 @@ export default function SettingsPage() {
   const keysOfConfigs = [...new Set((configs.data?.items ?? []).map((c) => c.key))];
   return (
     <>
-      <PageHeader title={t("title")} description={t("intro")} />
+      <PageHeader title={t("title")} description={t("intro")} actions={<><ButtonLink href="/ai" variant="secondary" icon={Bot}>{tShell("crumbs.ai")}</ButtonLink><ButtonLink href="/audit" variant="secondary" icon={ShieldCheck}>{tShell("crumbs.audit")}</ButtonLink></>} />
       <div className="flex max-w-4xl flex-col gap-5">
         <ErrorBox error={error} />
 

@@ -9,10 +9,14 @@ import type {
   TextareaHTMLAttributes,
 } from "react";
 import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  AlertTriangle,
   BadgeCheck,
   Check,
+  CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Info,
   X,
@@ -87,6 +91,220 @@ export function Button({
   );
 }
 
+/** A link that looks like a Button: for actions that open another page. */
+export function ButtonLink({
+  href,
+  variant = "primary",
+  size = "md",
+  icon: Icon,
+  iconRight: IconRight,
+  block,
+  className,
+  children,
+}: {
+  href: string;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  icon?: LucideIcon;
+  iconRight?: LucideIcon;
+  block?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const iconSize = size === "sm" ? 14 : size === "lg" ? 20 : 16;
+  return (
+    <Link
+      href={href}
+      className={cx(
+        "inline-flex items-center justify-center whitespace-nowrap transition",
+        buttonVariants[variant],
+        buttonSizes[size],
+        block ? "w-full shrink" : "shrink-0",
+        className,
+      )}
+    >
+      {Icon && <Icon size={iconSize} aria-hidden />}
+      {children}
+      {IconRight && <IconRight size={iconSize} aria-hidden />}
+    </Link>
+  );
+}
+
+type CalloutTone = "info" | "success" | "amber" | "danger";
+const calloutTones: Record<CalloutTone, { box: string; icon: LucideIcon }> = {
+  info: { box: "border-[#d9def0] bg-primary-soft text-primary", icon: Info },
+  success: { box: "border-[#cfe3d4] bg-[#eef7f0] text-[#2f6b3a]", icon: CheckCircle2 },
+  amber: { box: "border-[#f0d9a8] bg-[#fff6e3] text-[#7a4f08]", icon: AlertTriangle },
+  danger: { box: "border-[#e5c3b9] bg-danger-soft text-[#8a3a28]", icon: AlertTriangle },
+};
+
+/** Kit Callout: a tinted box with an 18px icon, an optional medium title, the body, and an optional action. */
+export function Callout({
+  tone = "info",
+  title,
+  children,
+  action,
+  icon,
+  className,
+}: {
+  tone?: CalloutTone;
+  title?: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+  icon?: LucideIcon;
+  className?: string;
+}) {
+  const Icon = icon ?? calloutTones[tone].icon;
+  return (
+    <div
+      className={cx(
+        "flex flex-col gap-3 rounded-[var(--radius-control)] border px-4 py-3 text-sm leading-6 sm:flex-row sm:items-start",
+        calloutTones[tone].box,
+        className,
+      )}
+    >
+      <div className="flex min-w-0 flex-1 gap-3">
+        <Icon size={18} className="mt-[3px] shrink-0" aria-hidden />
+        <div className="min-w-0 flex-1">
+          {title && <p className="font-medium">{title}</p>}
+          {children && <div>{children}</div>}
+        </div>
+      </div>
+      {action && <div className="shrink-0 sm:self-center">{action}</div>}
+    </div>
+  );
+}
+
+/** A fact in a subtle box: a 12px muted label over a 14px medium value (Pinned configuration). */
+export function Fact({ label, value, plain }: { label: ReactNode; value: ReactNode; plain?: boolean }) {
+  return (
+    <div
+      className={cx(
+        "flex flex-col gap-1 rounded-[var(--radius-control)] border border-line",
+        plain ? "bg-white p-3" : "bg-subtle px-3 py-2.5",
+      )}
+    >
+      <p className="text-xs leading-4 text-muted">{label}</p>
+      <p className="text-sm font-medium leading-5 text-ink break-words">{value}</p>
+    </div>
+  );
+}
+
+/** The cycle stepper: six stages on a subtle track; done stages show a check, the current one is amber and white. */
+export function Stepper({
+  steps,
+  current,
+  label,
+  allDone,
+}: {
+  steps: string[];
+  current: number;
+  label: string;
+  /** Every stage is done (a closed cycle): the last one still shows as current. */
+  allDone?: boolean;
+}) {
+  return (
+    <ol
+      aria-label={label}
+      className="grid grid-cols-3 gap-1 rounded-[var(--radius-control)] bg-subtle p-1 md:grid-cols-6"
+    >
+      {steps.map((step, index) => {
+        const done = index < current || (allDone && index === current);
+        const now = index === current;
+        return (
+          <li
+            key={step}
+            aria-current={now ? "step" : undefined}
+            className={cx(
+              "flex min-w-0 items-center gap-2 rounded-[var(--radius-inner)] px-2.5 py-2",
+              now && "bg-white shadow-[0_1px_2px_rgba(20,28,56,0.08)]",
+            )}
+          >
+            <span
+              className={cx(
+                "grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-medium",
+                done
+                  ? "bg-primary text-white"
+                  : now
+                    ? "bg-iqas-amber text-iqas-deep"
+                    : "border border-line bg-white text-muted",
+              )}
+            >
+              {done ? <Check size={13} strokeWidth={2.5} aria-hidden /> : index + 1}
+            </span>
+            <span className={cx("truncate text-sm leading-5", done || now ? "font-medium text-ink" : "text-muted")}>
+              {step}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Table pagination: "1–10 of 70" on the left, Previous, page numbers and Next on the right. */
+export function Pagination({
+  page,
+  pageSize,
+  total,
+  onPage,
+  labels,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  onPage: (page: number) => void;
+  labels: { previous: string; next: string; range: (from: number, to: number, total: number) => string; page: (n: number) => string };
+}) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  if (total === 0) return null;
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
+  const near = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => pages <= 7 || n === 1 || n === pages || Math.abs(n - page) <= 2);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2">
+      <p className="text-xs leading-4 text-muted">{labels.range(from, to, total)}</p>
+      {pages > 1 && (
+        <nav aria-label={labels.range(from, to, total)} className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={page === 1}
+            onClick={() => onPage(page - 1)}
+            className="flex h-7 items-center gap-1 rounded-md px-2 text-xs text-ink hover:bg-subtle disabled:text-faint"
+          >
+            <ChevronLeft size={14} aria-hidden /> {labels.previous}
+          </button>
+          {near.map((n, i) => (
+            <span key={n} className="flex items-center">
+              {i > 0 && near[i - 1] !== n - 1 && <span className="px-1 text-xs text-muted">…</span>}
+              <button
+                type="button"
+                aria-label={labels.page(n)}
+                aria-current={n === page ? "page" : undefined}
+                onClick={() => onPage(n)}
+                className={cx(
+                  "grid h-7 min-w-7 place-items-center rounded-md px-1.5 text-xs",
+                  n === page ? "bg-primary text-white" : "text-ink hover:bg-subtle",
+                )}
+              >
+                {n}
+              </button>
+            </span>
+          ))}
+          <button
+            type="button"
+            disabled={page === pages}
+            onClick={() => onPage(page + 1)}
+            className="flex h-7 items-center gap-1 rounded-md px-2 text-xs text-ink hover:bg-subtle disabled:text-faint"
+          >
+            {labels.next} <ChevronRight size={14} aria-hidden />
+          </button>
+        </nav>
+      )}
+    </div>
+  );
+}
+
 export function IconButton({
   icon: Icon,
   label,
@@ -140,7 +358,7 @@ export function Field({
         {label}
       </label>
       {children}
-      {hint && <p className="text-sm leading-5 text-muted">{hint}</p>}
+      {hint && <p className="text-xs leading-4 text-muted">{hint}</p>}
     </div>
   );
 }
@@ -337,7 +555,7 @@ export function PageHeader({
         <h1 className="text-xl leading-7 text-ink">{title}</h1>
         {description && <p className="max-w-3xl text-base leading-6 text-muted">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:flex-wrap [&>*]:w-full sm:[&>*]:w-auto">{actions}</div>}
     </div>
   );
 }
@@ -813,6 +1031,7 @@ export function Modal({
   children,
   footer,
   size = "md",
+  drawer = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -821,6 +1040,8 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   size?: "sm" | "md" | "lg";
+  /** A drawer slides in from the right edge (Upload evidence) instead of a centred dialog. */
+  drawer?: boolean;
 }) {
   const close = useRef(onClose);
   close.current = onClose;
@@ -876,7 +1097,7 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+      className={cx("fixed inset-0 z-50 flex bg-[#141c38]/40", drawer ? "justify-end" : "items-center justify-center p-4")}
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
@@ -887,8 +1108,10 @@ export function Modal({
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
         className={cx(
-          "animate-pop flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[var(--radius-control)] border border-line bg-white shadow-[var(--shadow-float)] outline-none",
-          size === "sm" ? "max-w-[408px]" : size === "md" ? "max-w-lg" : "max-w-2xl",
+          "flex w-full flex-col overflow-hidden border-line bg-white shadow-[var(--shadow-float)] outline-none",
+          drawer
+            ? "animate-drawer-right h-full max-w-[480px] border-l"
+            : cx("animate-pop max-h-[90vh] rounded-[var(--radius-control)] border", size === "sm" ? "max-w-[408px]" : size === "md" ? "max-w-lg" : "max-w-2xl"),
         )}
       >
         {title && (

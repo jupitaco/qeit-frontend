@@ -1,8 +1,9 @@
 "use client";
 import { Suspense, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { KeyRound } from "lucide-react";
+import { KeyRound, User, UserPlus } from "lucide-react";
 import { AuthFrame } from "@/components/auth-frame";
 import { Button, Field, Input } from "@/components/ui";
 import { ErrorBox } from "@/components/common";
@@ -38,22 +39,33 @@ function AcceptForm() {
       setBusy(false);
     }
   };
-  if (token.length < 20) return <ErrorBox error={t("inviteInvalid")} />;
+  if (token.length < 20)
+    return (
+      <div className="flex flex-col gap-4">
+        <ErrorBox error={t("inviteInvalid")} />
+        <Link href="/sign-in" className="text-center text-sm text-primary hover:underline">
+          {t("haveAccount")}
+        </Link>
+      </div>
+    );
   return (
-    <form onSubmit={submit} className="flex max-w-md flex-col gap-4">
+    <form onSubmit={submit} className="flex flex-col gap-4">
       <ErrorBox error={error} />
       <Field label={t("name")} htmlFor="name">
-        <Input id="name" autoComplete="name" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} />
+        <Input id="name" icon={User} autoComplete="name" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field label={t("newPassword")} htmlFor="password" hint={t("passwordRule")}>
-        <Input id="password" type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Input id="password" icon={KeyRound} type="password" autoComplete="new-password" minLength={12} required placeholder={t("newPasswordPlaceholder")} value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
-      <Field label={t("confirmPassword")} htmlFor="confirm">
-        <Input id="confirm" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+      <Field label={t("confirmPassword")} htmlFor="confirm" hint={confirm && confirm !== password ? t("mismatch") : undefined}>
+        <Input id="confirm" icon={KeyRound} type="password" autoComplete="new-password" required placeholder={t("confirmPlaceholder")} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       </Field>
-      <Button type="submit" size="lg" icon={KeyRound} disabled={busy || name.trim().length < 2 || password.length < 12 || !confirm}>
+      <Button type="submit" size="lg" block icon={UserPlus} disabled={busy || name.trim().length < 2 || password.length < 12 || !confirm}>
         {t("setPassword")}
       </Button>
+      <Link href="/sign-in" className="pt-1 text-center text-sm leading-5 text-primary hover:underline">
+        {t("haveAccount")}
+      </Link>
     </form>
   );
 }

@@ -3,12 +3,20 @@ import { createContext, useContext } from "react";
 import type { Full, ScoreResult } from "./types";
 
 /** Everything the assessment screens share, from GET /assessments/:id/full (one call, C5). */
+/** The lifecycle dialogs the assessment layout holds, so any of its pages can open them. */
+export type LifecycleDialog = "suspend" | "submit" | "permission" | "validate" | "signoff" | "close" | "interim";
+
 export type AssessmentContextValue = Full & {
   /** The live score's trace (`score.result`), or null when the caller may not see scores. */
   result: ScoreResult | null;
   can: (permission: string) => boolean;
   reload: () => Promise<void>;
   lang: "en" | "fr" | "pt";
+  /** Open a lifecycle dialog (suspend, submit for review, record permission, validate, sign off, close, interim). */
+  act: (dialog: LifecycleDialog) => void;
+  /** Run a transition that needs no dialog (start, resume). */
+  transition: (transition: "start" | "resume") => Promise<void>;
+  busy: boolean;
 };
 
 export const AssessmentContext = createContext<AssessmentContextValue | null>(null);

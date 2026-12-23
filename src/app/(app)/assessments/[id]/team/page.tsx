@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { MailPlus, RotateCw, Trash2, XCircle } from "lucide-react";
-import { Button, Field, Input, Section, Select } from "@/components/ui";
+import { Button, Field, Input, Section, Select, PageHeader } from "@/components/ui";
 import { ErrorBox, Loading, Notice, StatusBadge } from "@/components/common";
 import { call } from "@/lib/api";
 import { useAssessment } from "@/lib/assessment-context";
@@ -54,7 +54,9 @@ export default function TeamPage() {
     }
   };
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_400px]">
+    <div className="flex flex-col gap-4">
+    <PageHeader title={t("pageTitle")} description={t("pageIntro")} />
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
       <div className="flex flex-col gap-5">
         <ErrorBox error={error} />
         <Section title={t("members")}>
@@ -137,6 +139,7 @@ export default function TeamPage() {
         </form>
       </Section>
       <AddExistingMember assessmentId={assessment.id} roles={ROLES} dimensions={library.dimensions} onAdded={members.reload} />
+    </div>
     </div>
   );
 }

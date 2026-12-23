@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Copy, KeyRound, Plus, ShieldOff } from "lucide-react";
-import { Badge, Button, Checkbox, EmptyState, Field, Input, Modal, PageHeader, Section } from "@/components/ui";
+import { Copy, KeyRound, Plus, ShieldOff, Bot, BookOpen } from "lucide-react";
+import { Badge, Button, Checkbox, EmptyState, Field, Input, Modal, PageHeader, Section, ButtonLink } from "@/components/ui";
 import { ErrorBox, Loading, Notice } from "@/components/common";
 import { call } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -16,6 +16,7 @@ type Scope = (typeof SCOPES)[number];
 /** Read-API clients (bearer tokens) for other systems. The token is shown once, when the client is created. */
 export default function ApiClientsPage() {
   const t = useTranslations("apiClients");
+  const tShell = useTranslations("shell");
   const tApp = useTranslations("app");
   const locale = useLocale();
   const { can } = useSession();
@@ -54,7 +55,7 @@ export default function ApiClientsPage() {
   const items = list.data?.items ?? [];
   return (
     <>
-      <PageHeader title={t("title")} description={t("intro")} actions={<Button icon={Plus} onClick={() => setCreating(true)}>{t("create")}</Button>} />
+      <PageHeader title={t("title")} description={t("intro")} actions={<><ButtonLink href="/library" variant="secondary" icon={BookOpen}>{tShell("crumbs.library")}</ButtonLink><ButtonLink href="/ai" variant="secondary" icon={Bot}>{tShell("crumbs.ai")}</ButtonLink><Button icon={Plus} onClick={() => setCreating(true)}>{t("create")}</Button></>} />
       <div className="flex flex-col gap-5">
         <ErrorBox error={error ?? list.error} />
         {list.loading && !list.data ? <Loading /> : items.length === 0 ? (

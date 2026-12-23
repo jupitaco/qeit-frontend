@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Bot, Check, ListPlus, PenLine, Plus, Sparkles, Wand2, X } from "lucide-react";
-import { Badge, Button, EmptyState, Field, Input, Modal, Section, Select, Textarea } from "@/components/ui";
+import { Badge, Button, EmptyState, Field, Input, Modal, Section, Select, Textarea, PageHeader } from "@/components/ui";
 import { ErrorBox, Loading, Notice, StatusBadge } from "@/components/common";
 import { call } from "@/lib/api";
 import { useAssessment } from "@/lib/assessment-context";
@@ -118,16 +118,22 @@ export default function ActionsPage() {
   };
   const dimName = (code: string) => library.dimensions.find((d) => d.code === code)?.name ?? "";
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t("title")}
+        description={t("pageIntro", { count: items.length })}
+        actions={
+          manage ? (
+            <>
+              <Button variant="secondary" icon={Plus} onClick={() => open("new")}>{t("add")}</Button>
+              <Button variant="secondary" icon={ListPlus} disabled={busy} onClick={() => void run(async () => setNote(t("carried", { count: (await call("carryForwardActions", { params: { id: assessment.id }, body: {} })).items.length })))}>{t("carryForward")}</Button>
+              <Button icon={Wand2} disabled={busy} onClick={() => void run(async () => setNote(t("generated", { count: (await call("generateActions", { params: { id: assessment.id }, body: {} })).items.length })))}>{t("generate")}</Button>
+            </>
+          ) : undefined
+        }
+      />
       <ErrorBox error={error} />
       {note && <Notice tone="ok">{note}</Notice>}
-      {manage && (
-        <div className="flex flex-wrap gap-2">
-          <Button icon={Wand2} disabled={busy} onClick={() => void run(async () => setNote(t("generated", { count: (await call("generateActions", { params: { id: assessment.id }, body: {} })).items.length })))}>{t("generate")}</Button>
-          <Button variant="secondary" icon={ListPlus} disabled={busy} onClick={() => void run(async () => setNote(t("carried", { count: (await call("carryForwardActions", { params: { id: assessment.id }, body: {} })).items.length })))}>{t("carryForward")}</Button>
-          <Button variant="secondary" icon={Plus} onClick={() => open("new")}>{t("add")}</Button>
-        </div>
-      )}
       <p className="text-sm text-muted">{t("templatesNote")}</p>
       {can("actions.manage") && (
         <Section

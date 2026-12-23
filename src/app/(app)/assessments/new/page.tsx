@@ -2,9 +2,9 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Play } from "lucide-react";
-import { Button, Field, Input, PageHeader, Section, Select } from "@/components/ui";
-import { ErrorBox, Loading, Notice } from "@/components/common";
+import { Plus } from "lucide-react";
+import { Button, ButtonLink, Fact, Field, Input, PageHeader, Section, Select } from "@/components/ui";
+import { ErrorBox, Notice, PageSkeleton } from "@/components/common";
 import { call } from "@/lib/api";
 import { today } from "@/lib/format";
 import { useCall } from "@/lib/use-api";
@@ -14,6 +14,7 @@ import { useSession } from "@/lib/session";
 export default function NewAssessmentPage() {
   const t = useTranslations("assessments");
   const tApp = useTranslations("app");
+  const tn = useTranslations("newAssessment");
   const locale = useLocale();
   const router = useRouter();
   const { me } = useSession();
@@ -28,7 +29,7 @@ export default function NewAssessmentPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   if (!me?.user.canLead) return <ErrorBox error={tApp("noAccess")} />;
-  if (libraries.loading || weights.loading || configs.loading) return <Loading />;
+  if (libraries.loading || weights.loading || configs.loading) return <PageSkeleton />;
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
   const library = libraries.data?.items.find((l) => l.id === form.libraryVersionId) ?? libraries.data?.items.find((l) => l.isDefault);
   const weightSets = (weights.data?.items ?? []).filter((w) => !library || w.libraryKey === library.libraryKey);
@@ -60,111 +61,184 @@ export default function NewAssessmentPage() {
       setBusy(false);
     }
   };
+  const valid = form.title.trim().length >= 3 && Boolean(form.startDate) && Boolean(form.endDate) && (form.scope !== "participant" || Boolean(form.participantInstitutionId));
+  const defaultLibrary = libraries.data?.items.find((l) => l.isDefault);
+  const shownLibrary = library ?? defaultLibrary;
+  const chosenConfig = configs.data?.items.find((c) => c.id === form.scoringConfigId);
   return (
-    <>
-      <PageHeader title={t("createTitle")} description={t("createIntro")} />
-      <form onSubmit={submit} className="flex max-w-3xl flex-col gap-5">
-        <ErrorBox error={error} />
-        <Section>
-          <div className="flex flex-col gap-4">
-            <Field label={t("titleField")} htmlFor="title" hint={t("titleHint")}>
-              <Input id="title" required minLength={3} value={form.title} onChange={(e) => set("title", e.target.value)} />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label={t("cycleLabel")} htmlFor="cycle" hint={t("cycleLabelHint")}>
-                <Input id="cycle" value={form.cycleLabel} onChange={(e) => set("cycleLabel", e.target.value)} />
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t("createTitle")}
+        description={t("createIntro")}
+        actions={
+          <>
+            <ButtonLink href="/assessments" variant="secondary">
+              {tApp("cancel")}
+            </ButtonLink>
+            <Button type="submit" form="new-assessment" icon={Plus} disabled={busy || !valid}>
+              {t("create")}
+            </Button>
+          </>
+        }
+      />
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_350px]">
+        <form id="new-assessment" onSubmit={submit} className="flex min-w-0 flex-col gap-4">
+          <ErrorBox error={error} />
+          <Section variant="form" title={tn("cycle")} description={tn("cycleIntro")}>
+            <div className="flex flex-col gap-4">
+              <Field label={t("titleField")} htmlFor="title" hint={t("titleHint")}>
+                <Input id="title" required minLength={3} value={form.title} onChange={(e) => set("title", e.target.value)} />
               </Field>
-              <Field label={t("start")} htmlFor="start">
-                <Input id="start" type="date" required value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />
-              </Field>
-              <Field label={t("end")} htmlFor="end">
-                <Input id="end" type="date" required min={form.startDate || undefined} value={form.endDate} onChange={(e) => set("endDate", e.target.value)} />
-              </Field>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label={t("start")} htmlFor="start">
+                  <Input id="start" type="date" required value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />
+                </Field>
+                <Field label={t("end")} htmlFor="end">
+                  <Input id="end" type="date" required min={form.startDate || undefined} value={form.endDate} onChange={(e) => set("endDate", e.target.value)} />
+                </Field>
+                <Field label={`${t("cycleLabel")} (${tApp("optional").toLowerCase()})`} htmlFor="cycle" hint={t("cycleLabelHint")}>
+                  <Input id="cycle" value={form.cycleLabel} onChange={(e) => set("cycleLabel", e.target.value)} />
+                </Field>
+              </div>
             </div>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-sm font-medium">{t("modeField")}</legend>
-              {(["assessment", "self_assessment"] as const).map((mode) => (
-                <label key={mode} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${form.mode === mode ? "border-primary bg-primary-soft" : "border-line"}`}>
-                  <input type="radio" name="mode" value={mode} checked={form.mode === mode} onChange={() => set("mode", mode)} className="mt-1 accent-[#172861]" />
-                  <span>
-                    <span className="block text-sm font-medium">{t(`mode.${mode}`)}</span>
-                    <span className="block text-sm text-muted">{t(`modeHint.${mode}`)}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t("scopeField")} htmlFor="scope">
-                <Select id="scope" value={form.scope} onChange={(e) => set("scope", e.target.value as "ecosystem" | "participant")}>
-                  <option value="ecosystem">{t("scope.ecosystem")}</option>
-                  <option value="participant">{t("scope.participant")}</option>
+          </Section>
+          <Section variant="form" title={tn("modeScope")}>
+            <div className="flex flex-col gap-4">
+              <RadioCards
+                legend={tn("mode")}
+                name="mode"
+                value={form.mode}
+                onChange={(v) => set("mode", v)}
+                options={[
+                  { value: "assessment", label: t("mode.assessment"), hint: tn("modeAssessment") },
+                  { value: "self_assessment", label: t("mode.self_assessment"), hint: tn("modeSelf") },
+                ]}
+              />
+              <RadioCards
+                legend={t("scopeField")}
+                name="scope"
+                value={form.scope}
+                onChange={(v) => set("scope", v)}
+                options={[
+                  { value: "ecosystem", label: tn("ecosystem"), hint: tn("ecosystemHint") },
+                  { value: "participant", label: tn("participant"), hint: tn("participantHint") },
+                ]}
+              />
+              <Field label={tn("institution")} htmlFor="participant" hint={tn("institutionHint")}>
+                <Select id="participant" disabled={form.scope !== "participant"} required={form.scope === "participant"} value={form.participantInstitutionId} onChange={(e) => set("participantInstitutionId", e.target.value)}>
+                  <option value="">{t("chooseParticipant")}</option>
+                  {(institutions.data?.items ?? []).filter((i) => i.active).map((i) => (
+                    <option key={i.id} value={i.id}>{i.name}</option>
+                  ))}
                 </Select>
               </Field>
-              {form.scope === "participant" && (
-                <Field label={t("participant")} htmlFor="participant">
-                  <Select id="participant" required value={form.participantInstitutionId} onChange={(e) => set("participantInstitutionId", e.target.value)}>
-                    <option value="">{t("chooseParticipant")}</option>
-                    {(institutions.data?.items ?? []).filter((i) => i.active).map((i) => (
-                      <option key={i.id} value={i.id}>{i.name}</option>
+            </div>
+          </Section>
+          <Section variant="form" title={t("configuration")} description={tn("configIntro")}>
+            <div className="flex flex-col gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={tn("libraryVersion")} htmlFor="library" hint={shownLibrary ? t("libraryHint", { dimensions: shownLibrary.dimensionCount, criteria: shownLibrary.criterionCount }) : undefined}>
+                  <Select id="library" value={form.libraryVersionId} onChange={(e) => setForm((f) => ({ ...f, libraryVersionId: e.target.value, weightSetId: "" }))}>
+                    <option value="">{t("defaultOption", { name: defaultLibrary ? `${defaultLibrary.libraryKey} ${defaultLibrary.version}${defaultLibrary.status === "demo" ? " · DEMO" : ""}` : "—" })}</option>
+                    {libraries.data?.items.filter((l) => l.status !== "retired" && l.status !== "deprecated").map((l) => (
+                      <option key={l.id} value={l.id}>{l.libraryKey} {l.version}{l.status === "demo" ? " · DEMO" : ""}</option>
                     ))}
                   </Select>
                 </Field>
-              )}
+                <Field label={t("weightsField")} htmlFor="weights" hint={tn("weightsHint")}>
+                  <Select id="weights" value={form.weightSetId} onChange={(e) => set("weightSetId", e.target.value)}>
+                    <option value="">{t("standardWeights")}</option>
+                    {weightSets.map((w) => (
+                      <option key={w.id} value={w.id}>{w.key} {w.version}{w.description ? ` · ${w.description}` : ""}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label={t("scoringField")} htmlFor="scoring" hint={t("scoringHint")}>
+                  <Select id="scoring" value={form.scoringConfigId} onChange={(e) => set("scoringConfigId", e.target.value)}>
+                    <option value="">{t("programmeRules")}</option>
+                    {configs.data?.items.map((c) => (
+                      <option key={c.id} value={c.id}>{c.key} {c.version}{c.description ? ` · ${c.description}` : ""}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label={t("languageField")} htmlFor="language" hint={tn("languageHint")}>
+                  <Select id="language" value={form.language} onChange={(e) => set("language", e.target.value as typeof form.language)}>
+                    <option value="en">English</option>
+                    <option value="fr">Français</option>
+                    <option value="pt">Português</option>
+                  </Select>
+                </Field>
+              </div>
+              {chosenWeights && chosenWeights.key !== "equal" && <Notice tone="warn">{t("nonStandardWeights")}</Notice>}
+              <RadioCards
+                legend={tn("reviewMode")}
+                name="review"
+                value={form.reviewMode}
+                onChange={(v) => set("reviewMode", v)}
+                hint={tn("reviewDefault")}
+                options={[
+                  { value: "maker_checker", label: tn("makerChecker"), hint: tn("makerCheckerHint") },
+                  { value: "single", label: tn("single"), hint: tn("singleHint") },
+                ]}
+              />
             </div>
-          </div>
-        </Section>
-        <Section title={t("configuration")} description={t("configurationIntro")}>
-          <div className="flex flex-col gap-4">
-            <Field label={t("libraryField")} htmlFor="library" hint={library ? t("libraryHint", { dimensions: library.dimensionCount, criteria: library.criterionCount }) : undefined}>
-              <Select id="library" value={form.libraryVersionId} onChange={(e) => setForm((f) => ({ ...f, libraryVersionId: e.target.value, weightSetId: "" }))}>
-                <option value="">{t("defaultOption", { name: libraries.data?.items.find((l) => l.isDefault)?.version ?? "—" })}</option>
-                {libraries.data?.items.filter((l) => l.status !== "retired" && l.status !== "deprecated").map((l) => (
-                  <option key={l.id} value={l.id}>{l.libraryKey}@{l.version}{l.label ? " · DEMO" : ""}</option>
-                ))}
-              </Select>
-            </Field>
-            {library?.label && <Notice tone="warn">{library.label}</Notice>}
-            <Field label={t("weightsField")} htmlFor="weights" hint={t("weightsHint")}>
-              <Select id="weights" value={form.weightSetId} onChange={(e) => set("weightSetId", e.target.value)}>
-                <option value="">{t("standardWeights")}</option>
-                {weightSets.map((w) => (
-                  <option key={w.id} value={w.id}>{w.key}@{w.version}{w.description ? ` · ${w.description}` : ""}</option>
-                ))}
-              </Select>
-            </Field>
-            {chosenWeights && chosenWeights.key !== "equal" && <Notice tone="warn">{t("nonStandardWeights")}</Notice>}
-            <Field label={t("scoringField")} htmlFor="scoring" hint={t("scoringHint")}>
-              <Select id="scoring" value={form.scoringConfigId} onChange={(e) => set("scoringConfigId", e.target.value)}>
-                <option value="">{t("programmeRules")}</option>
-                {configs.data?.items.map((c) => (
-                  <option key={c.id} value={c.id}>{c.key}@{c.version}{c.description ? ` · ${c.description}` : ""}</option>
-                ))}
-              </Select>
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t("reviewMode")} htmlFor="review">
-                <Select id="review" value={form.reviewMode} onChange={(e) => set("reviewMode", e.target.value as typeof form.reviewMode)}>
-                  <option value="">{t("reviewDefault")}</option>
-                  <option value="maker_checker">{t("review.maker_checker")}</option>
-                  <option value="single">{t("review.single")}</option>
-                </Select>
-              </Field>
-              <Field label={t("languageField")} htmlFor="language" hint={t("languageHint")}>
-                <Select id="language" value={form.language} onChange={(e) => set("language", e.target.value as typeof form.language)}>
-                  <option value="en">English</option>
-                  <option value="fr">Français</option>
-                  <option value="pt">Português</option>
-                </Select>
-              </Field>
+          </Section>
+        </form>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Section title={tn("pinned")}>
+            <div className="flex flex-col gap-2">
+              <Fact label={tn("libraryVersion")} value={shownLibrary ? `${shownLibrary.libraryKey} ${shownLibrary.version}` : "—"} />
+              <Fact label={tn("questionVersion")} value={shownLibrary?.questionVersion ?? "—"} />
+              <Fact label={tn("weightSet")} value={chosenWeights ? `${chosenWeights.key} ${chosenWeights.version}` : tn("standardShort")} />
+              <Fact label={tn("scoringConfig")} value={chosenConfig ? `${chosenConfig.key} ${chosenConfig.version}` : tn("programmeShort")} />
             </div>
-          </div>
-        </Section>
-        <div>
-          <Button type="submit" size="lg" icon={Play} disabled={busy || form.title.trim().length < 3 || !form.startDate || !form.endDate || (form.scope === "participant" && !form.participantInstitutionId)}>
-            {t("create")}
-          </Button>
+          </Section>
+          {shownLibrary?.status === "demo" && (
+            <Notice tone="warn" title={tn("demoTitle")}>
+              {shownLibrary.label ?? tn("demoBody")}
+            </Notice>
+          )}
+          <Notice>{tn("after")}</Notice>
         </div>
-      </form>
-    </>
+      </div>
+    </div>
+  );
+}
+
+/** Radio cards: each option a bordered card with its label and a one-line hint; the chosen one on a primary tint. */
+function RadioCards<T extends string>({
+  legend,
+  name,
+  value,
+  onChange,
+  options,
+  hint,
+}: {
+  legend: string;
+  name: string;
+  value: T | "";
+  onChange: (value: T) => void;
+  options: { value: T; label: string; hint: string }[];
+  hint?: string;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="mb-1.5 text-sm font-medium text-ink">{legend}</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className={`flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-control)] border px-3 py-2.5 ${value === o.value ? "border-primary bg-[#f3f5fb]" : "border-line bg-white hover:bg-subtle"}`}
+          >
+            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="mt-[3px] h-4 w-4 shrink-0 accent-[#172861]" />
+            <span className="flex min-w-0 flex-col">
+              <span className="text-sm leading-5 text-ink">{o.label}</span>
+              <span className="text-xs leading-4 text-muted">{o.hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {hint && <p className="text-xs leading-4 text-muted">{hint}</p>}
+    </fieldset>
   );
 }

@@ -1,16 +1,18 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BadgeCheck, CircleAlert, Copy, PenLine, Stamp } from "lucide-react";
-import { Badge, Button, Field, Section, Textarea } from "@/components/ui";
-import { ErrorBox, LevelBar, Loading, Notice } from "@/components/common";
-import { call } from "@/lib/api";
+import { AlertTriangle, BadgeCheck, CheckCircle2, CircleAlert, Copy, Download, FileText } from "lucide-react";
+import { Badge, Button, ButtonLink, PageHeader, ProgressBar, Section } from "@/components/ui";
+import { BandBadge, ErrorBox, LevelBadge, Notice, PageSkeleton } from "@/components/common";
 import { useAssessment } from "@/lib/assessment-context";
 import { formatDate, formatDecimal, num } from "@/lib/format";
 import { ratingSummary } from "@/lib/statement";
 import { useCall } from "@/lib/use-api";
 import { Corrections, Findings, LiveTrace, ManualGates, Snapshots } from "@/components/results-more";
-import type { RatingTrace } from "@/lib/types";
+import { Conclusions } from "@/components/conclusions";
+import { EVIDENCE_CLASSES, type RatingTrace } from "@/lib/types";
+
+const MIX_COLOURS = ["#8e9bc4", "#6876a8", "#2f3f7a", "#172861", "#dee0e5"];
 
 /**
  * Results: the composite and the rating profile together (AC-QEIT-65), domains, dimensions with their rule trace,
@@ -26,113 +28,208 @@ export default function ResultsPage() {
   const report = useCall("getReport", full ? { params: { id: assessment.id }, query: { lang } } : null);
   const summary = useCall("getSummary", { params: { id: assessment.id }, query: { lang } });
   const [copied, setCopied] = useState(false);
-  if (summary.loading && !summary.data) return <Loading />;
+  const [showAll, setShowAll] = useState(false);
+  const te = useTranslations("entry");
+  const tcl = useTranslations("classes");
+  if (summary.loading && !summary.data) return <PageSkeleton />;
   const composite = report.data?.composite ?? summary.data?.composite ?? score?.composite ?? null;
   const dims = report.data?.ratingProfile ?? library.dimensions.map((d) => ({ dimensionCode: d.code, domainCode: d.domain, name: d.name, principles: d.principleLabels, rating: score?.dimensions[d.code], evidenceClassCounts: score?.dimensions[d.code]?.evidenceClassCounts ?? {} }));
   const domains = report.data?.domains ?? library.domains.map((d) => ({ code: d.code, name: d.name, rating: score?.domains[d.code] }));
   const self = assessment.mode === "self_assessment";
   const official = summary.data?.official ?? assessment.official;
+  const dimTraces = Object.values(score?.dimensions ?? {});
+  const gates = new Map<string, { met: boolean; applied: boolean }>();
+  const flags = new Map<string, { applied: boolean; capLevel?: number }>();
+  for (const d of dimTraces) {
+    for (const g of d.gates) gates.set(g.id, { met: (gates.get(g.id)?.met ?? true) && g.met, applied: (gates.get(g.id)?.applied ?? false) || g.applied });
+    for (const f of d.redFlags) if (f.applied) flags.set(f.id, { applied: true, capLevel: f.capLevel });
+  }
+  const gatesMet = [...gates.values()].filter((g) => g.met).length;
+  const mix: Record<string, number> = {};
+  for (const d of dimTraces) for (const [cls, n] of Object.entries(d.evidenceClassCounts)) mix[cls] = (mix[cls] ?? 0) + n;
+  const mixTotal = Object.values(mix).reduce((n, v) => n + v, 0);
+  const shownDims = showAll ? dims : dims.slice(0, 6);
+  const description = [official ? t("officialLine") : t("unofficialLine"), assessment.signoff ? t("signedLine", { name: assessment.signoff.signedBy.name, date: formatDate(assessment.signoff.at, locale) }) : null].filter(Boolean).join(" · ");
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t("pageTitle", { title: assessment.title })}
+        description={description}
+        actions={
+          <>
+            {full && (
+              <ButtonLink href={`/assessments/${assessment.id}/reports`} variant="secondary" icon={Download}>
+                {t("reportsExports")}
+              </ButtonLink>
+            )}
+            <ButtonLink href={`/assessments/${assessment.id}/summary`} icon={FileText}>
+              {t("execSummary")}
+            </ButtonLink>
+          </>
+        }
+      />
       {report.error && report.error.code !== "profile_and_composite_together" && <ErrorBox error={report.error} onRetry={report.reload} />}
       {report.error?.code === "profile_and_composite_together" && <Notice>{t("notYet")}</Notice>}
       {!assessment.comparable && <Notice tone="warn">{t("notComparable")}</Notice>}
 
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-        <div className="flex flex-col justify-between rounded-[var(--radius-control)] bg-primary p-5 text-white">
-          <div>
-            <p className="text-sm text-white/75">{self ? t("selfProfile") : t("composite")}</p>
-            <p className="mt-2 font-display text-6xl font-semibold tabular-nums">{self ? "—" : composite?.score ? formatDecimal(composite.score, locale, 1) : "—"}</p>
-            {composite?.band && !self && <p className="mt-1 text-sm font-medium tracking-[0.12em] text-iqas-amber">{composite.band}</p>}
-            {composite && <p className="mt-2 text-xs text-white/80">{t("coverage", { rated: composite.coverage.rated, total: composite.coverage.total })}</p>}
-            {composite?.notRated === "zero" && <p className="mt-1 text-xs text-white/80">{t("notRatedZero")}</p>}
-          </div>
-          <p className="mt-4 text-sm leading-5 text-white/75">{summary.data?.questions.composite ?? t("compositeQuestion")}</p>
-          <p className="mt-3 flex items-center gap-1.5 text-xs text-white/85">
-            {official ? <BadgeCheck size={14} aria-hidden /> : <CircleAlert size={14} aria-hidden />}
-            {summary.data?.officialLabel ?? (official ? tApp("official") : tApp("unofficial"))}
-          </p>
-        </div>
-        <div className="rounded-[var(--radius-control)] border border-line bg-white p-4">
-          <h2 className="text-base font-medium">{t("domains")}</h2>
-          <p className="text-sm text-muted">{summary.data?.questions.ratingProfile ?? t("profileQuestion")}</p>
-          <table className="mt-3 w-full text-sm">
-            <caption className="sr-only">{t("domains")}</caption>
-            <tbody>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Section
+            title={t("profileTitle")}
+            description={summary.data?.questions.ratingProfile ?? t("profileQuestion")}
+            action={official ? <Badge tone="success">{t("official")}</Badge> : <Badge tone="amber">{t("unofficial")}</Badge>}
+            bodyClassName="p-0"
+          >
+            <ul>
               {domains.map((d) => (
-                <tr key={d.code} className="border-t border-line/70">
-                  <th scope="row" className="py-2 pr-3 text-left font-normal">
-                    <span className="font-medium">{d.code}</span> · {d.name}
-                  </th>
-                  <td className="w-56 py-2 pr-3">{d.rating?.level ? <LevelBar score={num(d.rating.level)} label={d.rating.label} /> : <span className="text-muted">{t("notRated")}</span>}</td>
-                  <td className="w-16 py-2 text-right tabular-nums">{formatDecimal(d.rating?.score ?? null, locale, 1)}</td>
-                  <td className="hidden w-12 py-2 pl-2 text-xs sm:table-cell">{d.rating?.gates.some((g) => g.applied) && <Badge tone="danger">{t("gate")}</Badge>}</td>
-                </tr>
+                <li key={d.code} className="flex items-center gap-4 border-b border-line px-4 py-2.5 last:border-0">
+                  <span className="w-12 shrink-0 font-mono text-xs text-muted">{library.domains.find((x) => x.code === d.code)?.abbr || d.code}</span>
+                  <span className="min-w-0 flex-1 text-sm leading-5 text-ink">{d.name}</span>
+                  <span className="hidden w-[100px] shrink-0 sm:block">
+                    <ProgressBar value={d.rating?.level ? ((num(d.rating.level) ?? 0) / 5) * 100 : 0} />
+                  </span>
+                  <span className="w-[150px] shrink-0 text-right">{d.rating?.level ? <LevelBadge level={d.rating.level} label={d.rating.label} /> : <span className="text-xs text-muted">{t("notRated")}</span>}</span>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          </Section>
+
+          {full && (
+            <Section
+              title={t("dimensions")}
+              description={t("dimensionsIntro")}
+              action={
+                dims.length > 6 ? (
+                  <Button size="sm" variant="secondary" onClick={() => setShowAll((v) => !v)}>
+                    {showAll ? t("showFewer") : t("seeAll", { count: dims.length })}
+                  </Button>
+                ) : undefined
+              }
+              bodyClassName="p-0"
+            >
+              <div className="overflow-x-auto" tabIndex={0}>
+                <table className="qt stack-mobile min-w-[760px]">
+                  <thead>
+                    <tr>
+                      <th>{t("code")}</th>
+                      <th>{t("dimension")}</th>
+                      <th>{t("level")}</th>
+                      <th>{t("score")}</th>
+                      <th>{t("confidence")}</th>
+                      <th>{t("rules")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shownDims.map((p) => (
+                      <tr key={p.dimensionCode}>
+                        <td data-label={t("code")} className="whitespace-nowrap font-mono text-xs font-medium">{p.dimensionCode}</td>
+                        <td data-label={t("dimension")}>
+                          {p.name}
+                          {p.rating && <span className="block text-xs text-muted">{ratingSummary(ts, locale, p.rating, "dimension")}</span>}
+                        </td>
+                        <td data-label={t("level")}>{p.rating?.level ? <LevelBadge level={p.rating.level} label={p.rating.label} /> : <span className="text-xs text-muted">{t("notRated")}</span>}</td>
+                        <td data-label={t("score")} className="whitespace-nowrap font-mono text-xs font-medium">{p.rating?.score ? formatDecimal(p.rating.score, locale) : "—"}</td>
+                        <td data-label={t("confidence")} className="whitespace-nowrap">{p.rating?.confidence ? `${p.rating.confidence} · ${te(`gradeWords.${p.rating.confidence}`)}` : "—"}</td>
+                        <td data-label={t("rules")}>
+                          <Rules rating={p.rating} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Section>
+          )}
+
+          {full && <Conclusions />}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <Section title={self ? t("selfProfile") : t("composite")} description={summary.data?.questions.composite ?? t("compositeQuestion")}>
+            {self ? (
+              <p className="text-sm text-muted">{t("selfNoComposite")}</p>
+            ) : composite?.score ? (
+              <div className="flex flex-col gap-2">
+                <p className="flex items-center gap-3">
+                  <span className="text-5xl font-semibold leading-none tracking-tight text-ink">{formatDecimal(composite.score, locale, 1)}</span>
+                  <BandBadge band={composite.band} />
+                </p>
+                <p className="text-xs leading-4 text-muted">{t("coverage", { rated: composite.coverage.rated, total: composite.coverage.total })}</p>
+                {composite.notRated === "zero" && <p className="text-xs leading-4 text-muted">{t("notRatedZero")}</p>}
+                <p className="flex items-center gap-1.5 text-xs text-muted">
+                  {official ? <BadgeCheck size={14} aria-hidden /> : <CircleAlert size={14} aria-hidden />}
+                  {summary.data?.officialLabel ?? (official ? tApp("official") : tApp("unofficial"))}
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-muted">{t("noComposite")}</p>
+            )}
+          </Section>
+
+          {full && dimTraces.length > 0 && (
+            <Section title={t("gatesTitle")} bodyClassName="p-0">
+              <ul className="py-1.5">
+                <li className="flex items-center gap-3 px-4 py-2">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-subtle text-ink"><CheckCircle2 size={16} aria-hidden /></span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-sm leading-5 text-ink">{t("gatesMet", { met: gatesMet, total: gates.size })}</span>
+                    <span className="truncate text-xs leading-4 text-muted">{[...gates.keys()].join(", ") || "—"}</span>
+                  </span>
+                </li>
+                <li className="flex items-center gap-3 px-4 py-2">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-subtle text-ink"><AlertTriangle size={16} aria-hidden /></span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-sm leading-5 text-ink">{t("flagsRaised", { count: flags.size })}</span>
+                    <span className="truncate text-xs leading-4 text-muted">{[...flags.entries()].map(([id, f]) => (f.capLevel ? `${id} · ${t("capsAt", { level: f.capLevel })}` : id)).join(", ") || "—"}</span>
+                  </span>
+                </li>
+              </ul>
+            </Section>
+          )}
+
+          {full && mixTotal > 0 && (
+            <Section title={t("mixTitle")} description={t("mixIntro")}>
+              <div className="flex flex-col gap-3">
+                <div className="flex h-1.5 gap-0.5" aria-hidden>
+                  {EVIDENCE_CLASSES.filter((c) => mix[c]).map((c, i) => (
+                    <span key={c} className="h-full rounded-full" style={{ flexGrow: mix[c], backgroundColor: MIX_COLOURS[i % MIX_COLOURS.length] }} />
+                  ))}
+                </div>
+                <ul className="flex flex-col gap-2">
+                  {EVIDENCE_CLASSES.filter((c) => mix[c]).map((c, i) => (
+                    <li key={c} className="flex items-center gap-2 text-sm">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: MIX_COLOURS[i % MIX_COLOURS.length] }} aria-hidden />
+                      <span className="min-w-0 flex-1 text-ink">{tcl(c)}</span>
+                      <span className="w-12 text-right tabular-nums text-ink">{mix[c]}</span>
+                      <span className="w-12 text-right text-xs tabular-nums text-muted">{Math.round(((mix[c] ?? 0) / mixTotal) * 100)}%</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Section>
+          )}
+
+          {summary.data && summary.data.topGaps.length > 0 && (
+            <Section
+              title={t("topGaps")}
+              action={
+                <Button size="sm" variant="secondary" icon={Copy} onClick={() => void navigator.clipboard.writeText(summary.data!.sharingText).then(() => setCopied(true))}>
+                  {copied ? tApp("copied") : t("copySummary")}
+                </Button>
+              }
+            >
+              <ol className="flex flex-col divide-y divide-line">
+                {summary.data.topGaps.map((g) => (
+                  <li key={g.rank} className="flex gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded bg-iqas-amber text-xs font-medium text-iqas-deep">{g.rank}</span>
+                    <span className="text-sm leading-5 text-ink">{g.plainText}</span>
+                  </li>
+                ))}
+              </ol>
+            </Section>
+          )}
         </div>
       </div>
-
-      {summary.data && summary.data.topGaps.length > 0 && (
-        <Section
-          title={t("topGaps")}
-          action={
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={Copy}
-              onClick={() => {
-                void navigator.clipboard.writeText(summary.data!.sharingText).then(() => setCopied(true));
-              }}
-            >
-              {copied ? tApp("copied") : t("copySummary")}
-            </Button>
-          }
-        >
-          <ol className="flex flex-col gap-2">
-            {summary.data.topGaps.map((g) => (
-              <li key={g.rank} className="rounded-lg border border-[#f0d9a8] bg-[#fff6e3] px-3 py-2 text-sm">
-                {g.rank}. {g.plainText} <span className="text-xs text-muted">{g.principles.join(", ")}</span>
-              </li>
-            ))}
-          </ol>
-        </Section>
-      )}
-
-      {full && <Conclusions />}
-
-      {full && (
-        <Section title={t("dimensions")} description={t("dimensionsIntro")}>
-          <div className="overflow-x-auto">
-            <table className="stack-mobile w-full min-w-[860px] text-sm">
-              <thead>
-                <tr className="border-b border-line text-left text-xs text-muted">
-                  <th className="px-2 py-2 font-normal">{t("dimension")}</th>
-                  <th className="px-2 py-2 font-normal">{t("level")}</th>
-                  <th className="px-2 py-2 font-normal">{t("score")}</th>
-                  <th className="px-2 py-2 font-normal">{t("confidence")}</th>
-                  <th className="px-2 py-2 font-normal">{t("rules")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dims.map((p) => (
-                  <tr key={p.dimensionCode} className="border-b border-line/70 align-top last:border-0">
-                    <td className="px-2 py-2" data-label={t("dimension")}>
-                      <span className="font-medium">{p.dimensionCode}</span> {p.name}
-                      {p.rating && <span className="block text-xs text-muted">{ratingSummary(ts, locale, p.rating, "dimension")}</span>}
-                    </td>
-                    <td className="px-2 py-2" data-label={t("level")}>{p.rating?.level ? <LevelBar score={num(p.rating.level)} label={p.rating.label} /> : <span className="text-muted">{t("notRated")}</span>}</td>
-                    <td className="px-2 py-2 tabular-nums" data-label={t("score")}>{formatDecimal(p.rating?.score ?? null, locale, 1)} {p.rating?.band && <span className="text-xs text-muted">{p.rating.band}</span>}</td>
-                    <td className="px-2 py-2" data-label={t("confidence")}>{p.rating?.confidence ?? "—"}</td>
-                    <td className="px-2 py-2" data-label={t("rules")}><Rules rating={p.rating} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Section>
-      )}
 
       {report.data && (
         <div className="grid gap-5 lg:grid-cols-2">
@@ -206,99 +303,5 @@ function Rules({ rating }: { rating: RatingTrace | undefined }) {
     <ul className="flex flex-col gap-1 text-xs">
       {tags.map((tag) => <li key={tag}>{tag}</li>)}
     </ul>
-  );
-}
-
-/** Root-cause hypotheses per domain and the ecosystem conclusion: written by the lead, approved by the review authority. */
-function Conclusions() {
-  const t = useTranslations("conclusions");
-  const tApp = useTranslations("app");
-  const locale = useLocale();
-  const { assessment, library, can, reload } = useAssessment();
-  const c = assessment.conclusions;
-  const [editing, setEditing] = useState(false);
-  const [ecosystem, setEcosystem] = useState(c?.ecosystem ?? "");
-  const [domains, setDomains] = useState<Record<string, string>>(c?.domains ?? {});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  useEffect(() => {
-    if (!editing) {
-      setEcosystem(c?.ecosystem ?? "");
-      setDomains(c?.domains ?? {});
-    }
-  }, [c, editing]);
-  const canWrite = can("conclusions.write") && assessment.status !== "closed" && assessment.status !== "draft";
-  const canApprove = can("conclusions.approve") && ["in_review", "validated"].includes(assessment.status) && Boolean(c?.ecosystem) && !c?.approvedAt;
-  const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-      setEditing(false);
-      await reload();
-    } catch (e) {
-      setError(e as Error);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const status = c?.approvedAt ? (
-    <Badge tone="success" icon={BadgeCheck}>{t("approvedBy", { name: c.approvedBy?.name ?? "—", date: formatDate(c.approvedAt, locale) })}</Badge>
-  ) : c ? (
-    <Badge tone="amber">{t("awaiting")}</Badge>
-  ) : null;
-  return (
-    <Section
-      title={t("title")}
-      description={t("intro")}
-      action={
-        <div className="flex flex-wrap items-center gap-2">
-          {status}
-          {canWrite && !editing && <Button size="sm" variant="secondary" icon={PenLine} onClick={() => setEditing(true)}>{c ? t("edit") : t("write")}</Button>}
-          {canApprove && <Button size="sm" icon={Stamp} disabled={busy} onClick={() => void run(() => call("approveConclusions", { params: { id: assessment.id } }))}>{t("approve")}</Button>}
-        </div>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <ErrorBox error={error} />
-        {editing ? (
-          <>
-            {c?.approvedAt && <Notice tone="warn">{t("clearsApproval")}</Notice>}
-            <Field label={t("ecosystem")} htmlFor="ecosystem" hint={t("ecosystemHint")}>
-              <Textarea id="ecosystem" rows={5} value={ecosystem} onChange={(e) => setEcosystem(e.target.value)} />
-            </Field>
-            {[...library.domains].sort((a, b) => a.order - b.order).map((d) => (
-              <Field key={d.code} label={t("hypothesis", { domain: `${d.code} ${d.name}` })} htmlFor={`h-${d.code}`}>
-                <Textarea id={`h-${d.code}`} rows={2} value={domains[d.code] ?? ""} onChange={(e) => setDomains((v) => ({ ...v, [d.code]: e.target.value }))} />
-              </Field>
-            ))}
-            <div className="flex gap-2">
-              <Button disabled={busy} onClick={() => void run(() => call("saveConclusions", { params: { id: assessment.id }, body: { ecosystem: ecosystem.trim() || null, domains } }))}>{tApp("save")}</Button>
-              <Button variant="ghost" onClick={() => setEditing(false)}>{tApp("cancel")}</Button>
-            </div>
-          </>
-        ) : c ? (
-          <>
-            <div>
-              <p className="text-sm font-medium">{t("ecosystem")}</p>
-              <p className="whitespace-pre-line text-sm leading-6">{c.ecosystem ?? "—"}</p>
-            </div>
-            {Object.keys(c.domains).length > 0 && (
-              <dl className="grid gap-2 text-sm sm:grid-cols-[220px_1fr]">
-                {[...library.domains].sort((a, b) => a.order - b.order).filter((d) => c.domains[d.code]).map((d) => (
-                  <div key={d.code} className="contents">
-                    <dt className="text-muted">{d.code} {d.name}</dt>
-                    <dd className="whitespace-pre-line">{c.domains[d.code]}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {c.updatedBy && <p className="text-xs text-muted">{t("writtenBy", { name: c.updatedBy.name, date: formatDate(c.updatedAt, locale) })}</p>}
-          </>
-        ) : (
-          <p className="text-sm text-muted">{t("none")}</p>
-        )}
-      </div>
-    </Section>
   );
 }

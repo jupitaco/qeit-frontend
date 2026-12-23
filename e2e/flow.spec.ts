@@ -16,10 +16,11 @@ mkdirSync(shots, { recursive: true });
 const signIn = async (page: Page, email: string) => {
   await page.context().clearCookies();
   await page.goto("/sign-in");
-  await page.getByLabel(/^Email/).fill(email);
-  await page.getByLabel(/^Password/).fill(PASSWORD);
+  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 };
 const shot = (page: Page, name: string) => page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
 const axe = async (page: Page, name: string) => {
@@ -35,8 +36,8 @@ const origin = { origin: process.env.QEIT_URL ?? "http://localhost:3000" };
 test("a cycle on the programme rules, in three languages", async ({ page }) => {
   await page.goto("/sign-in");
   await axe(page, "sign-in");
-  await page.getByLabel(/^Email/).fill("lead@example.local");
-  await page.getByLabel(/^Password/).fill("wrong-password-1");
+  await page.getByLabel("Work email").fill("lead@example.local");
+  await page.getByLabel("Password", { exact: true }).fill("wrong-password-1");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
 
@@ -44,7 +45,7 @@ test("a cycle on the programme rules, in three languages", async ({ page }) => {
   await signIn(page, "admin@example.local");
   const users = (await (await api(page).get("/api/v1/admin/users?limit=50")).json()).items as { id: string; email: string }[];
   const id = (email: string) => users.find((u) => u.email === email)!.id;
-  await page.getByRole("link", { name: "Settings" }).first().click();
+  await page.getByRole("link", { name: "Workspace settings" }).click();
   await expect(page.getByText(/Model qwen3\.5:9b/)).toBeVisible();
   await expect(page.getByLabel("Assessment cycle")).toHaveValue("annual");
   await shot(page, "10-settings");
@@ -53,27 +54,28 @@ test("a cycle on the programme rules, in three languages", async ({ page }) => {
   // ---- the lead creates an assessment on the defaults (library 0.2.0-demo, programme rules)
   await signIn(page, "lead@example.local");
   await shot(page, "01-dashboard-lead");
-  await page.getByRole("link", { name: "Assessments" }).first().click();
-  await page.getByRole("link", { name: "New assessment" }).click();
+  await page.getByRole("link", { name: "Assessment", exact: true }).click();
+  await page.getByRole("link", { name: "New assessment" }).first().click();
   await page.getByLabel("Title").fill("E2E Example Switch Operator 2027");
   await page.getByLabel("End date").fill("2027-06-30");
   await shot(page, "02-new-assessment");
   await axe(page, "new-assessment");
   await page.getByRole("button", { name: "Create assessment" }).click();
   await expect(page.getByRole("heading", { name: /E2E Example Switch Operator 2027/ })).toBeVisible();
-  await expect(page.getByText(/Rules programme@1\.0\.0, weights equal/)).toBeVisible();
+  await expect(page.getByText(/equal 1\.0\.0 · programme 1\.0\.0/).first()).toBeVisible();
   const assessmentId = page.url().split("/assessments/")[1]!.split("/")[0]!;
   for (const [email, role] of [["owner@example.local", "criterion_owner"], ["reviewer@example.local", "quality_reviewer"], ["authority@example.local", "review_authority"]] as const) {
     const res = await api(page).post(`/api/v1/assessments/${assessmentId}/members`, { data: { userId: id(email), role }, headers: origin });
     expect(res.status(), await res.text()).toBe(201);
   }
-  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Start assessment" }).click();
   await expect(page.getByText("In progress").first()).toBeVisible();
-  const permission = page.getByLabel("Permission reference");
+  const permission = page.getByRole("button", { name: "Record permission" });
   if (await permission.isVisible()) {
-    await permission.fill("CB/OVS/2026/114 (SAMPLE)");
-    await page.getByRole("button", { name: "Record permission" }).click();
-    await expect(page.getByText(/Central-bank permission: CB\/OVS/)).toBeVisible();
+    await permission.click();
+    await page.getByRole("dialog").getByLabel("Permission reference").fill("CB/OVS/2026/114 (SAMPLE)");
+    await page.getByRole("dialog").getByRole("button", { name: "Record permission" }).click();
+    await expect(page.getByText(/CB\/OVS\/2026\/114/).first()).toBeVisible();
   }
   await shot(page, "03-criteria");
   await axe(page, "criteria");
@@ -85,10 +87,9 @@ test("a cycle on the programme rules, in three languages", async ({ page }) => {
   await page.getByLabel("Evidence class").selectOption("independently_verified");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText(/Board minutes on the operating rules/)).toBeVisible();
-  await page.getByRole("radio", { name: "Qualitative category" }).click();
-  await page.getByRole("radio", { name: /^Observed/ }).check();
+  await page.getByLabel("Or a qualitative finding").selectOption({ label: "Observed" });
   await page.getByText("The improvement loop is closed").click();
-  await page.getByLabel("Confidence", { exact: true }).selectOption("A");
+  await page.getByRole("radio", { name: "A Verified" }).check();
   await page.getByLabel("Conclusion", { exact: true }).fill("Rules are reviewed every year and the findings are fixed and re-checked (SAMPLE).");
   await shot(page, "04-answer-observed-closed-loop");
   await page.getByRole("button", { name: "Save and submit for review" }).click();
@@ -97,8 +98,7 @@ test("a cycle on the programme rules, in three languages", async ({ page }) => {
 
   // Not applicable is left out of the rating
   await page.goto(`/assessments/${assessmentId}/criteria/2.1-C01`);
-  await page.getByRole("radio", { name: "Qualitative category" }).click();
-  await page.getByRole("radio", { name: /^Not applicable/ }).check();
+  await page.getByLabel("Or a qualitative finding").selectOption({ label: "Not applicable" });
   await page.getByRole("button", { name: "Save and submit for review" }).click();
   await expect(page.getByText("Not applicable").last()).toBeVisible();
 
@@ -115,7 +115,7 @@ test("a cycle on the programme rules, in three languages", async ({ page }) => {
   await page.getByLabel("Group").last().fill("Rural north (SAMPLE)");
   await page.getByLabel("Level", { exact: true }).last().selectOption("2");
   await page.getByText("Material", { exact: true }).click();
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
   await page.getByLabel("Why it is material").fill("Rural users are a policy priority (SAMPLE)");
   await shot(page, "05-answer-indicator-segment");
   await page.getByRole("button", { name: "Save and submit for review" }).click();
@@ -124,7 +124,7 @@ test("a cycle on the programme rules, in three languages", async ({ page }) => {
   // ---- the reviewer approves in one action
   await signIn(page, "reviewer@example.local");
   await page.goto(`/assessments/${assessmentId}/review`);
-  await page.getByText("Select all").click();
+  await page.getByRole("checkbox", { name: "Select all" }).check({ force: true });
   await shot(page, "06-review");
   await axe(page, "review");
   await page.getByRole("button", { name: /^Approve/ }).click();
@@ -134,8 +134,10 @@ test("a cycle on the programme rules, in three languages", async ({ page }) => {
   await signIn(page, "lead@example.local");
   await page.goto(`/assessments/${assessmentId}`);
   await page.getByRole("button", { name: "Submit for review" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Submit for review" }).click();
   await expect(page.getByText("In review").first()).toBeVisible();
-  await page.getByRole("link", { name: "Results" }).click();
+  await page.getByRole("link", { name: "Reports" }).click();
+  await expect(page.getByRole("heading", { name: /^Results · / })).toBeVisible();
   await page.getByRole("button", { name: "Write" }).click();
   await page.getByLabel("Ecosystem quality conclusion").fill("Example Switch Operator runs a reliable switch; reach outside cities is the weak point (SAMPLE).");
   await page.getByLabel(/Root-cause hypothesis · 2 /).fill("Settlement windows suit urban banks only (SAMPLE).");
@@ -158,7 +160,8 @@ test("a cycle on the programme rules, in three languages", async ({ page }) => {
   await signIn(page, "authority@example.local");
   await page.goto(`/assessments/${assessmentId}/results`);
   await page.getByRole("button", { name: "Approve", exact: true }).click();
-  await expect(page.getByText(/Approved by Sample Review Authority/)).toBeVisible();
+  await expect(page.getByText(/Approved by Sample Review Authority/).first()).toBeVisible();
+  await page.goto(`/assessments/${assessmentId}/validation`);
   await page.getByRole("button", { name: "Validate" }).click();
   await page.getByLabel("Statement").fill("Every entry has been reviewed (SAMPLE).");
   await page.getByRole("dialog").getByRole("button", { name: "Validate" }).click();
@@ -166,11 +169,11 @@ test("a cycle on the programme rules, in three languages", async ({ page }) => {
   await page.getByRole("button", { name: "Sign off" }).click();
   await page.getByLabel("Statement").fill("Signed off for the central bank (SAMPLE).");
   await page.getByRole("dialog").getByRole("button", { name: "Sign off" }).click();
-  await expect(page.getByText(/Signed off by Sample Review Authority/)).toBeVisible();
+  await expect(page.getByText(/Signed off by Sample Review Authority/).first()).toBeVisible();
 
   // ---- the lead exports an anonymised report
   await signIn(page, "lead@example.local");
-  await page.goto(`/assessments/${assessmentId}/files`);
+  await page.goto(`/assessments/${assessmentId}/reports`);
   await page.getByLabel("Format").selectOption("json");
   await page.getByText("Anonymise", { exact: true }).click();
   await page.getByRole("button", { name: "Export", exact: true }).click();
@@ -183,23 +186,27 @@ test("a cycle on the programme rules, in three languages", async ({ page }) => {
 
   // ---- French and Portuguese
   await page.goto(`/assessments/${assessmentId}/results`);
-  await page.getByLabel(/Language|Langue|Idioma/).first().selectOption("fr");
+  await page.getByRole("button", { name: /^(Language|Langue|Idioma)\s?:/ }).click();
+  await page.getByRole("radio", { name: /^Français/ }).click();
   await expect(page.getByText("Conclusion sur la qualité de l’écosystème", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Plan d’actions" })).toBeVisible();
   await shot(page, "11-results-fr");
-  await page.getByLabel(/Language|Langue|Idioma/).first().selectOption("pt");
+  await page.getByRole("button", { name: /^(Language|Langue|Idioma)\s?:/ }).click();
+  await page.getByRole("radio", { name: /^Português/ }).click();
   await expect(page.getByText("Conclusão sobre a qualidade do ecossistema", { exact: true })).toBeVisible();
   await shot(page, "12-results-pt");
   await page.goto(`/assessments/${assessmentId}/criteria/1.1-C01`);
   await expect(page.getByText("O ciclo de melhoria está fechado")).toBeVisible();
   await shot(page, "13-answer-pt");
-  await page.getByLabel(/Language|Langue|Idioma/).first().selectOption("en");
+  await page.getByRole("button", { name: /^(Language|Langue|Idioma)\s?:/ }).click();
+  await page.getByRole("radio", { name: /^English/ }).click();
 });
 
 test("every API flow has a screen", async ({ page }) => {
   // ---- the IT administrator: API clients (token shown once, then revoked), institutions, the library read-only
   await signIn(page, "admin@example.local");
-  await page.getByRole("link", { name: "API clients" }).first().click();
+  await page.getByRole("link", { name: "Configuration" }).click();
+  await page.getByRole("link", { name: "API clients" }).click();
   await expect(page.getByRole("heading", { name: "API clients" })).toBeVisible();
   await page.getByRole("button", { name: "Create a client" }).first().click();
   await page.getByLabel("Name").fill("E2E dashboard (SAMPLE)");
@@ -211,18 +218,20 @@ test("every API flow has a screen", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
   await expect(page.getByText("Revoked").first()).toBeVisible();
   await shot(page, "20-api-clients");
-  await page.getByRole("link", { name: "People" }).first().click();
+  await page.getByRole("link", { name: "Team & roles" }).click();
+  await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
+  await page.getByRole("link", { name: "Institutions" }).click();
   await page.getByRole("button", { name: "Edit" }).first().click();
   await expect(page.getByRole("dialog").getByLabel("Name")).not.toHaveValue("");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("link", { name: "Library" }).first().click();
+  await page.getByRole("link", { name: "Configuration" }).click();
   await expect(page.getByRole("heading", { name: "Criteria library" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Check a file" })).toHaveCount(0);
   await axe(page, "library");
 
   // ---- the library administrator: versions down to a criterion's rubric, the report catalogue, weights and rules
   await signIn(page, "library@example.local");
-  await page.getByRole("link", { name: "Library" }).first().click();
+  await page.getByRole("link", { name: "Configuration" }).click();
   await page.getByRole("button", { name: "Open" }).first().click();
   await page.getByRole("button", { name: /^1\.1 / }).first().click();
   await expect(page.getByText("Rubric").first()).toBeVisible();
@@ -248,12 +257,14 @@ test("every API flow has a screen", async ({ page }) => {
   await page.getByRole("dialog").getByLabel("Cycle").fill("E2E-FLOWS");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Start assessment" }).click();
   await expect(page.getByText("In progress").first()).toBeVisible();
-  const permission = page.getByLabel("Permission reference");
+  const permission = page.getByRole("button", { name: "Record permission" });
   if (await permission.isVisible()) {
-    await permission.fill("CB/OVS/2027/001 (SAMPLE)");
-    await page.getByRole("button", { name: "Record permission" }).click();
+    await permission.click();
+    await page.getByRole("dialog").getByLabel("Permission reference").fill("CB/OVS/2027/001 (SAMPLE)");
+    await page.getByRole("dialog").getByRole("button", { name: "Record permission" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   const evidence = await api(page).post(`/api/v1/assessments/${assessmentId}/evidence`, { data: { kind: "reference", criterionId: "1.1-C01", evidenceClass: "documented", referenceText: "Board minutes, March 2027 (SAMPLE)" }, headers: origin });
   expect(evidence.status(), await evidence.text()).toBe(201);
@@ -263,13 +274,14 @@ test("every API flow has a screen", async ({ page }) => {
   await page.getByRole("dialog").getByText(/personal data/i).click();
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Personal data", { exact: true }).first()).toBeVisible();
+  await page.getByRole("link", { name: "Consents" }).click();
   await page.getByRole("button", { name: "Record consent" }).click();
   await page.getByRole("dialog").getByLabel("What it covers").fill("Transaction statistics for 2026, this assessment only (SAMPLE).");
   await page.getByRole("dialog").getByRole("button", { name: "Record consent" }).click();
   await expect(page.getByText("Active", { exact: true }).first()).toBeVisible();
   await shot(page, "22-evidence");
   await axe(page, "evidence");
-  await page.getByRole("link", { name: "Results" }).click();
+  await page.getByRole("link", { name: "Reports" }).click();
   await expect(page.getByRole("heading", { name: "Findings" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Live score and trace" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Score snapshots" })).toBeVisible();
@@ -279,15 +291,16 @@ test("every API flow has a screen", async ({ page }) => {
   await axe(page, "trends");
   await page.getByRole("link", { name: "Action plan" }).click();
   await expect(page.getByRole("heading", { name: "AI drafts" })).toBeVisible();
-  await page.getByRole("link", { name: "Team" }).click();
+  await page.getByRole("link", { name: "Team & roles" }).click();
   const person = page.getByLabel("Person");
   await expect(person.locator("option", { hasText: "owner@example.local" })).toHaveCount(1, { timeout: 15_000 });
   await person.selectOption({ label: (await person.locator("option", { hasText: "owner@example.local" }).textContent())!.trim() });
   await page.getByRole("button", { name: "Add to the team" }).click();
   await expect(page.getByText(/added as Criterion owner/)).toBeVisible();
   await axe(page, "team");
-  await page.getByRole("link", { name: "Country report" }).first().click();
-  await page.getByLabel("Cycle").fill("E2E-FLOWS");
+  await page.getByRole("link", { name: "Trends" }).click();
+  await page.getByRole("link", { name: "Country report" }).click();
+  await page.getByLabel("Cycle", { exact: true }).fill("E2E-FLOWS");
   await page.getByRole("button", { name: "Show", exact: true }).click();
   await expect(page.getByText(/Domains in E2E-FLOWS/)).toBeVisible();
   await shot(page, "23-country");

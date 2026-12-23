@@ -1,7 +1,7 @@
 "use client";
 import { useLocale, useTranslations } from "next-intl";
-import { TrendingUp } from "lucide-react";
-import { Badge, EmptyState, Section } from "@/components/ui";
+import { Globe2, TrendingUp } from "lucide-react";
+import { Badge, EmptyState, Section, PageHeader, ButtonLink } from "@/components/ui";
 import { ErrorBox, Loading } from "@/components/common";
 import { useAssessment } from "@/lib/assessment-context";
 import { formatDate, formatDecimal } from "@/lib/format";
@@ -20,7 +20,8 @@ export default function TrendsPage() {
   const dims = library.dimensions.map((d) => d.code);
   const name = (code: string) => library.dimensions.find((d) => d.code === code)?.name ?? "";
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
+      <PageHeader title={t("pageTitle")} description={t("pageIntro")} actions={<ButtonLink href="/reports/country" variant="secondary" icon={Globe2}>{t("countryReport")}</ButtonLink>} />
       <Section title={t("pointsTitle")} description={t("pointsIntro")}>
         {h.points.length === 0 ? (
           <EmptyState icon={TrendingUp} title={t("noPoints")} body={t("noPointsBody")} />

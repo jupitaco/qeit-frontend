@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { AlertTriangle, Loader2 } from "lucide-react";
-import { Badge, Button } from "./ui";
+import { Badge, Button, Callout } from "./ui";
 import { problemsOf, type ApiError } from "@/lib/api";
 
 const STATUS_TONES: Record<string, "neutral" | "primary" | "amber" | "success" | "danger" | "violet"> = {
@@ -51,6 +51,47 @@ export function Loading() {
   );
 }
 
+/** Before the session is known: the canvas and a quiet spinner. */
+export function PageLoading() {
+  const t = useTranslations("app");
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-canvas" role="status">
+      <p className="flex items-center gap-2 text-sm text-muted">
+        <Loader2 size={16} className="animate-spin" aria-hidden /> {t("loading")}
+      </p>
+    </div>
+  );
+}
+
+/** Page loading (System states): grey blocks where the page will be, and a spinner line under them. */
+export function PageSkeleton({ label, side = true }: { label?: string; side?: boolean }) {
+  const t = useTranslations("app");
+  const block = "rounded-[var(--radius-control)] bg-[#f1f2f5]";
+  return (
+    <div className="flex flex-col gap-4" role="status" aria-live="polite">
+      <div className="flex flex-col gap-2">
+        <span className={`${block} h-6 w-[40%] rounded-md`} />
+        <span className={`${block} h-4 w-[60%] rounded-md`} />
+      </div>
+      <div className={`grid gap-4 ${side ? "lg:grid-cols-[minmax(0,1fr)_380px]" : ""}`}>
+        <div className="flex flex-col gap-4">
+          <span className={`${block} h-64`} />
+          <span className={`${block} h-40`} />
+        </div>
+        {side && (
+          <div className="hidden flex-col gap-4 lg:flex">
+            <span className={`${block} h-48`} />
+            <span className={`${block} h-36`} />
+          </div>
+        )}
+      </div>
+      <p className="flex items-center gap-2 text-xs text-muted">
+        <Loader2 size={14} className="animate-spin" aria-hidden /> {label ?? t("loading")}
+      </p>
+    </div>
+  );
+}
+
 export function ErrorBox({ error, onRetry }: { error: ApiError | Error | string | null; onRetry?: () => void }) {
   const t = useTranslations("app");
   if (!error) return null;
@@ -78,13 +119,12 @@ export function ErrorBox({ error, onRetry }: { error: ApiError | Error | string 
   );
 }
 
-export function Notice({ tone = "info", children, action }: { tone?: "info" | "warn" | "ok"; children: ReactNode; action?: ReactNode }) {
-  const tones = { info: "border-line bg-primary-soft text-primary", warn: "border-[#f0d9a8] bg-[#fff6e3] text-[#7a4f08]", ok: "border-[#c9e2cf] bg-[#e6f2ea] text-[#24623a]" };
+/** A callout in the kit's tones: info (primary), warn (amber) and ok (success). */
+export function Notice({ tone = "info", title, children, action }: { tone?: "info" | "warn" | "ok"; title?: ReactNode; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className={`flex flex-col gap-3 rounded-[var(--radius-control)] border p-3 text-sm leading-6 sm:flex-row sm:items-center ${tones[tone]}`}>
-      <div className="min-w-0 flex-1">{children}</div>
-      {action && <div className="shrink-0">{action}</div>}
-    </div>
+    <Callout tone={tone === "warn" ? "amber" : tone === "ok" ? "success" : "info"} title={title} action={action}>
+      {children}
+    </Callout>
   );
 }
 
@@ -101,4 +141,26 @@ export function LevelBar({ score, max = 5, label }: { score: number | null; max?
       <span className="text-xs text-muted">{label ?? t(String(Math.max(1, Math.min(5, Math.floor(score)))))}</span>
     </span>
   );
+}
+
+/** A level chip, "Level 3 · Established": Strong and Leading in success, Established in primary, Developing in amber, a critical gap in danger. */
+export function LevelBadge({ level, label }: { level: number | string | null; label?: string | null }) {
+  const t = useTranslations("levels");
+  const tc = useTranslations("common");
+  const n = level === null ? null : Number(level);
+  if (n === null || Number.isNaN(n)) return <span className="text-sm text-muted">—</span>;
+  const whole = Math.max(1, Math.min(5, Math.floor(n)));
+  const tone = whole >= 4 ? "success" : whole === 3 ? "primary" : whole === 2 ? "amber" : "danger";
+  return (
+    <Badge tone={tone}>
+      {tc("level", { level: Number.isInteger(n) ? n : n.toFixed(1) })} · {label ?? t(String(whole))}
+    </Badge>
+  );
+}
+
+/** The composite band chip: HIGH in success, MEDIUM in amber, LOW and NASCENT in danger. */
+export function BandBadge({ band }: { band: string | null }) {
+  if (!band) return null;
+  const tone = /high/i.test(band) ? "success" : /medium/i.test(band) ? "amber" : "danger";
+  return <Badge tone={tone}>{band}</Badge>;
 }

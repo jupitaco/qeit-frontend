@@ -2,9 +2,9 @@
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, ArrowRight, Plus, Save, Send, Target, Trash2 } from "lucide-react";
-import { Badge, Button, Checkbox, Field, Input, Section, Select, Textarea } from "@/components/ui";
-import { ErrorBox, Notice, StatusBadge } from "@/components/common";
+import { ArrowLeft, ArrowRight, Check, History, Plus, Send, Target, Trash2 } from "lucide-react";
+import { Badge, Button, Checkbox, Fact, Field, Input, PageHeader, Section, Select, Switch, Textarea } from "@/components/ui";
+import { ErrorBox, Notice } from "@/components/common";
 import { EvidencePanel } from "@/components/evidence-panel";
 import { call } from "@/lib/api";
 import { criteriaOf, criterionName, useAssessment } from "@/lib/assessment-context";
@@ -64,6 +64,7 @@ export default function CriterionPage({ params }: { params: Promise<{ id: string
   const tc = useTranslations("classes");
   const ts = useTranslations("statement");
   const tApp = useTranslations("app");
+  const tStatus = useTranslations("status");
   const locale = useLocale();
   const { me } = useSession();
   const { assessment, library, responses, evidence, result: score, can, reload } = useAssessment();
@@ -184,167 +185,126 @@ export default function CriterionPage({ params }: { params: Promise<{ id: string
     }
   };
 
+  const mine = Boolean(membership && (!membership.dimensionCodes || membership.dimensionCodes.includes(dimension.code)));
+  const categoryValue = form.way === "category" ? (form.category ?? "") : "";
+  const chosenCategory = library.qualitativeCategories.find((c) => c.key === categoryValue);
+  const canSubmit = editable && !busy && !invalid && (dirty || status === "draft" || status === "rejected");
+  const description = [
+    response?.findingCode ?? null,
+    mine ? t("assignedToYou") : null,
+    response ? t("revisionStatus", { revision: response.revision, status: tStatus(status).toLowerCase() }) : tStatus("unanswered"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
-      <div className="flex min-w-0 flex-col gap-5">
-        <div className="flex items-center justify-between gap-2">
-          <Link href={`/assessments/${assessment.id}`} className="flex items-center gap-1 text-sm text-primary hover:underline">
-            <ArrowLeft size={14} aria-hidden /> {tApp("back")}
-          </Link>
-          <div className="flex gap-2">
-            {prev && <Link href={`/assessments/${assessment.id}/criteria/${prev.id}`}><Button size="sm" variant="secondary" icon={ArrowLeft}>{prev.id}</Button></Link>}
-            {next && <Link href={`/assessments/${assessment.id}/criteria/${next.id}`}><Button size="sm" variant="secondary" iconRight={ArrowRight}>{next.id}</Button></Link>}
-          </div>
-        </div>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={`${criterion.id} · ${criterionName(criterion)}`}
+        description={description}
+        actions={
+          <>
+            <a href="#history" className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-white px-4 text-sm text-ink shadow-[var(--shadow-press)] hover:bg-subtle">
+              <History size={16} aria-hidden /> {t("history")}
+            </a>
+            {editable && (
+              <Button icon={Send} disabled={!canSubmit} onClick={() => void save(true)}>
+                {t("submit")}
+              </Button>
+            )}
+          </>
+        }
+      />
 
-        <header className="rounded-[var(--radius-control)] border border-line bg-white p-4">
-          <p className="text-xs text-muted">
-            {t("dimension", { code: dimension.code })} · {dimension.name}
-            {dimension.principleLabels.length > 0 && ` · ${dimension.principleLabels.join(", ")}`}
-          </p>
-          <h2 className="mt-1 flex flex-wrap items-center gap-2 text-xl">
-            <span className="text-muted">{criterion.id}</span> {criterionName(criterion)} <StatusBadge status={status} />
-            {response?.findingCode && <Badge tone="neutral">{response.findingCode}</Badge>}
-          </h2>
-          <p className="mt-2 text-sm leading-6">{criterion.text}</p>
-          <p className="mt-2 text-sm leading-6 text-muted">{dimension.assessmentQuestion}</p>
-          {criterion.missingGuidance.length > 0 && <p className="mt-2 text-xs text-muted">{t("guidancePending")}</p>}
-          <details className="mt-3 text-sm">
-            <summary className="cursor-pointer text-primary">{t("guidance")}</summary>
-            <div className="mt-2 grid gap-3 sm:grid-cols-2">
-              {criterion.principleStatement && <Guide title={t("principleStatement")} text={criterion.principleStatement} />}
-              {criterion.bestPractices && <Guide title={t("bestPractices")} text={criterion.bestPractices} />}
-              {criterion.recommendedStandards && <Guide title={t("standards")} text={criterion.recommendedStandards} />}
-              {criterion.evidencePrompt && <Guide title={t("evidencePrompt")} text={criterion.evidencePrompt} />}
-              {criterion.evidenceExamples.length > 0 && (
-                <div>
-                  <p className="font-medium">{t("examples")}</p>
-                  <ul className="list-disc pl-5 leading-6 text-muted">
-                    {criterion.evidenceExamples.map((ex) => (
-                      <li key={ex.text}>{ex.text} <span className="text-xs">({tc(ex.evidenceClass)})</span></li>
-                    ))}
-                  </ul>
-                </div>
+      {readOnlyReason && (
+        <Notice action={outsideFocus && can("assessment.configure") && writableStatus ? <Button size="sm" variant="secondary" icon={Target} disabled={busy} onClick={() => void addToFocus()}>{t("addToFocus")}</Button> : undefined}>
+          {t("readOnly", { reason: readOnlyReason })}
+        </Notice>
+      )}
+      {focus?.reasons[criterionId] && <Notice>{t(`focusReason.${focus.reasons[criterionId]}`)}</Notice>}
+      {response?.lastReview?.action === "reject" && (
+        <Notice tone="warn" title={t("returnedTitle", { name: response.lastReview.reviewer.name })}>
+          {response.lastReview.reason ?? "—"}
+        </Notice>
+      )}
+      {editable && status === "approved" && <Notice tone="warn">{t("approvedEdit")}</Notice>}
+      {conflict && (
+        <Notice
+          tone="warn"
+          title={t("conflictTitle")}
+          action={
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setForm(fromResponse(conflict, criterion.indicators));
+                setDirty(false);
+                setConflict(null);
+                void reload();
+              }}
+            >
+              {t("conflictLoad")}
+            </Button>
+          }
+        >
+          {t("conflict", { name: conflict.enteredBy.name, revision: conflict.revision })}
+        </Notice>
+      )}
+      <ErrorBox error={error} />
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Section variant="form" title={t("rating")} description={t("ratingIntro")}>
+            <div className="flex flex-col gap-3">
+              {form.notAssessable ? (
+                <Field label={t("notAssessableNote")} htmlFor="note" hint={t("notAssessableHint")}>
+                  <Textarea id="note" disabled={disabled} value={form.note} onChange={(e) => update({ note: e.target.value })} />
+                </Field>
+              ) : (
+                <fieldset className="flex flex-col gap-1.5">
+                  <legend className="sr-only">{t("rubric")}</legend>
+                  {([1, 2, 3, 4, 5] as const).map((level) => {
+                    const chosen = form.way === "level" && form.ratingLevel === level;
+                    return (
+                      <label key={level} className={`flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 ${chosen ? "border-primary bg-[#f3f5fb]" : "border-line bg-white hover:bg-subtle"}`}>
+                        <input type="radio" name="level" disabled={disabled} checked={chosen} onChange={() => update({ way: "level", ratingLevel: level })} className="mt-[3px] h-4 w-4 shrink-0 accent-[#172861]" />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-sm leading-5 text-ink">{level} · {library.levels.find((l) => l.level === level)?.label}</span>
+                          <span className="text-xs leading-5 text-muted">{criterion.rubric[String(level) as "1"]}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                  {criterion.minimumLevel && <p className="text-xs text-muted">{t("minimumLevel", { level: criterion.minimumLevel })}</p>}
+                </fieldset>
               )}
-              {criterion.requirementSteps.length > 0 && (
+              <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                {!form.notAssessable ? (
+                  <Field label={t("orCategory")} htmlFor="category" hint={chosenCategory ? (t.has(`categoryHint.${chosenCategory.key}`) ? t(`categoryHint.${chosenCategory.key}`) : undefined) : library.qualitativeCategories.map((c) => c.label).join(", ")}>
+                    <Select id="category" disabled={disabled} value={categoryValue} onChange={(e) => (e.target.value ? update({ way: "category", category: e.target.value as Category }) : update({ way: "level" }))}>
+                      <option value="">{t("noCategory")}</option>
+                      {library.qualitativeCategories.map((c) => (
+                        <option key={c.key} value={c.key}>{c.label}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                ) : (
+                  <span />
+                )}
+                <div className="pb-1">
+                  <Switch checked={form.notAssessable} onChange={(v) => update({ notAssessable: v })} label={t("notAssessableSwitch")} />
+                </div>
+              </div>
+              {!form.notAssessable && categoryValue === "observed" && (
                 <div>
-                  <p className="font-medium">{t("steps")}</p>
-                  <ol className="list-decimal pl-5 leading-6 text-muted">
-                    {criterion.requirementSteps.map((s) => <li key={s.index}>{s.text}</li>)}
-                  </ol>
+                  <Checkbox checked={form.loopClosed} onChange={(v) => update({ loopClosed: v })}>{t("loopClosed")}</Checkbox>
+                  <p className="mt-1 text-xs text-muted">{t("loopClosedHint")}</p>
                 </div>
               )}
             </div>
-            {criterion.frameworkMappings.length > 0 && <p className="mt-3 text-xs text-muted">{t("frameworks")}: {criterion.frameworkMappings.join(" · ")}</p>}
-          </details>
-        </header>
-
-        {readOnlyReason && (
-          <Notice action={outsideFocus && can("assessment.configure") && writableStatus ? <Button size="sm" variant="secondary" icon={Target} disabled={busy} onClick={() => void addToFocus()}>{t("addToFocus")}</Button> : undefined}>
-            {t("readOnly", { reason: readOnlyReason })}
-          </Notice>
-        )}
-        {focus?.reasons[criterionId] && <Notice>{t(`focusReason.${focus.reasons[criterionId]}`)}</Notice>}
-        {response?.lastReview?.action === "reject" && <Notice tone="warn">{t("rejected", { name: response.lastReview.reviewer.name, reason: response.lastReview.reason ?? "—" })}</Notice>}
-        {editable && status === "approved" && <Notice tone="warn">{t("approvedEdit")}</Notice>}
-        {conflict && (
-          <Notice
-            tone="warn"
-            action={
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setForm(fromResponse(conflict, criterion.indicators));
-                  setDirty(false);
-                  setConflict(null);
-                  void reload();
-                }}
-              >
-                {t("conflictLoad")}
-              </Button>
-            }
-          >
-            {t("conflict", { name: conflict.enteredBy.name, revision: conflict.revision })}
-          </Notice>
-        )}
-        <ErrorBox error={error} />
-
-        <Section title={t("answer")} description={t("answerIntro")}>
-          <div className="flex flex-col gap-5">
-            <Checkbox checked={form.notAssessable} onChange={(v) => update({ notAssessable: v })}>{t("notAssessable")}</Checkbox>
-            {form.notAssessable ? (
-              <Field label={t("notAssessableNote")} htmlFor="note" hint={t("notAssessableHint")}>
-                <Textarea id="note" disabled={disabled} value={form.note} onChange={(e) => update({ note: e.target.value })} />
-              </Field>
-            ) : (
-              <>
-                <div role="radiogroup" aria-label={t("way")} className="flex flex-wrap gap-2">
-                  {(["level", "category"] as const).map((way) => (
-                    <button
-                      key={way}
-                      type="button"
-                      role="radio"
-                      aria-checked={form.way === way}
-                      disabled={disabled}
-                      onClick={() => update({ way })}
-                      className={`rounded-lg border px-3 py-2 text-sm ${form.way === way ? "border-primary bg-primary-soft font-medium text-primary" : "border-line"}`}
-                    >
-                      {t(`ways.${way}`)}
-                    </button>
-                  ))}
-                </div>
-                {form.way === "level" ? (
-                  <fieldset className="flex flex-col gap-2">
-                    <legend className="mb-1 text-sm font-medium">{t("rubric")}</legend>
-                    {([1, 2, 3, 4, 5] as const).map((level) => (
-                      <label key={level} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${form.ratingLevel === level ? "border-primary bg-primary-soft" : "border-line"}`}>
-                        <input type="radio" name="level" disabled={disabled} checked={form.ratingLevel === level} onChange={() => update({ ratingLevel: level })} className="mt-1 accent-[#172861]" />
-                        <span>
-                          <span className="block text-sm font-medium">{t("levelN", { level })} · {library.levels.find((l) => l.level === level)?.label}</span>
-                          <span className="block text-sm leading-6 text-muted">{criterion.rubric[String(level) as "1"]}</span>
-                        </span>
-                      </label>
-                    ))}
-                    {criterion.minimumLevel && <p className="text-xs text-muted">{t("minimumLevel", { level: criterion.minimumLevel })}</p>}
-                  </fieldset>
-                ) : (
-                  <fieldset className="flex flex-col gap-2">
-                    <legend className="mb-1 text-sm font-medium">{t("category")}</legend>
-                    {library.qualitativeCategories.map((c) => (
-                      <div key={c.key} className="flex flex-col gap-2">
-                        <label className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${form.category === c.key ? "border-primary bg-primary-soft" : "border-line"}`}>
-                          <input type="radio" name="category" disabled={disabled} checked={form.category === c.key} onChange={() => update({ category: c.key })} className="mt-1 accent-[#172861]" />
-                          <span>
-                            <span className="block text-sm font-medium">{c.label}</span>
-                            <span className="block text-sm leading-6 text-muted">{t.has(`categoryHint.${c.key}`) ? t(`categoryHint.${c.key}`) : ""}</span>
-                          </span>
-                        </label>
-                        {c.key === "observed" && form.category === "observed" && (
-                          <div className="ml-7 mb-1">
-                            <Checkbox checked={form.loopClosed} onChange={(v) => update({ loopClosed: v })}>{t("loopClosed")}</Checkbox>
-                            <p className="mt-1 text-xs text-muted">{t("loopClosedHint")}</p>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </fieldset>
-                )}
-              </>
-            )}
-            <Field label={t("confidence")} htmlFor="confidence" hint={t("confidenceHint")}>
-              <Select id="confidence" disabled={disabled} value={form.confidence} onChange={(e) => update({ confidence: e.target.value })}>
-                <option value="">—</option>
-                {["A", "B", "C", "D"].map((g) => (
-                  <option key={g} value={g}>{t(`grades.${g}`)}</option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-        </Section>
+          </Section>
 
         {criterion.indicators.length > 0 && !form.notAssessable && (
-          <Section title={t("indicators")} description={t("indicatorsIntro")}>
+          <Section variant="form" title={t("indicators")} description={t("indicatorsIntro")}>
             <div className="flex flex-col gap-5">
               {criterion.indicators.map((ind, i) => {
                 const m = form.metrics[i]!;
@@ -406,7 +366,7 @@ export default function CriterionPage({ params }: { params: Promise<{ id: string
         )}
 
         {!form.notAssessable && (
-          <Section title={t("segments")} description={t("segmentsIntro")}>
+          <Section variant="form" title={t("segments")} description={t("segmentsIntro")}>
             <div className="flex flex-col gap-3">
               {form.segments.map((s, i) => (
                 <div key={i} className="flex flex-col gap-2 rounded-lg border border-line p-3">
@@ -445,72 +405,146 @@ export default function CriterionPage({ params }: { params: Promise<{ id: string
           </Section>
         )}
 
-        <Section title={t("conclusion")}>
-          <Field label={t("conclusion")} htmlFor="conclusion" hint={t("conclusionHint")}>
-            <Textarea id="conclusion" disabled={disabled} value={form.conclusion} onChange={(e) => update({ conclusion: e.target.value })} />
-          </Field>
-          {personal && <p className="mt-2 text-xs text-[#7a4f08]">{t("personalWarning")}</p>}
-        </Section>
-
-        {editable && (
-          <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-t border-line bg-canvas/95 px-1 py-3 backdrop-blur">
-            <Button icon={Save} disabled={busy || invalid || !dirty} onClick={() => void save(false)}>{busy ? tApp("saving") : tApp("save")}</Button>
-            <Button variant="secondary" icon={Send} disabled={busy || invalid || (!dirty && status !== "draft" && status !== "rejected")} onClick={() => void save(true)}>{t("saveSubmit")}</Button>
-            {savedAt && !dirty && <span className="text-xs text-muted">{t("savedAt", { at: formatDateTime(savedAt, locale) })}</span>}
-            {dirty && <span className="text-xs text-muted">{t("unsaved")}</span>}
+        <Section variant="form" title={t("confidenceTitle")}>
+          <div className="flex flex-col gap-4">
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1.5 text-sm font-medium text-ink">{t("confidence")}</legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {(["A", "B", "C", "D"] as const).map((g) => (
+                  <label key={g} className={`flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 ${form.confidence === g ? "border-primary bg-[#f3f5fb]" : "border-line bg-white hover:bg-subtle"}`}>
+                    <input type="radio" name="confidence" value={g} disabled={disabled} checked={form.confidence === g} onChange={() => update({ confidence: g })} className="mt-[3px] h-4 w-4 shrink-0 accent-[#172861]" />
+                    <span className="flex flex-col">
+                      <span className="text-sm leading-5 text-ink">{g}</span>
+                      <span className="text-xs leading-4 text-muted">{t(`gradeWords.${g}`)}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs leading-4 text-muted">{t("confidenceHint")}</p>
+            </fieldset>
+            <Field label={t("conclusion")} htmlFor="conclusion" hint={t("conclusionHint")}>
+              <Textarea id="conclusion" disabled={disabled} value={form.conclusion} onChange={(e) => update({ conclusion: e.target.value })} />
+            </Field>
+            {personal && <p className="text-xs text-[#7a4f08]">{t("personalWarning")}</p>}
           </div>
-        )}
-      </div>
-
-      <aside className="flex flex-col gap-5">
-        <Section title={t("score")} description={t("scoreIntro")}>
-          {trace ? (
-            <dl className="grid grid-cols-2 gap-2 text-sm">
-              <dt className="text-muted">{t("status")}</dt>
-              <dd>{t(`trace.${trace.status}`, { level: formatDecimal(trace.finalLevel ?? null, locale) })}</dd>
-              {trace.qualLevel && (<><dt className="text-muted">{t("qualLevel")}</dt><dd className="tabular-nums">{formatDecimal(trace.qualLevel, locale)}</dd></>)}
-              {trace.quantLevel && (<><dt className="text-muted">{t("quantLevel")}</dt><dd className="tabular-nums">{formatDecimal(trace.quantLevel, locale)}</dd></>)}
-              {trace.cap && (<><dt className="text-muted">{t("cap")}</dt><dd>{trace.cap.evidenceClass === "none" ? t("noEvidence") : tc(trace.cap.evidenceClass)} · {trace.cap.level}</dd></>)}
-              {trace.finalLevel && (<><dt className="text-muted">{t("finalLevel")}</dt><dd className="font-semibold tabular-nums">{formatDecimal(trace.finalLevel, locale)}</dd></>)}
-              {trace.evidenceProvided !== undefined && (<><dt className="text-muted">{t("evidenceProvided")}</dt><dd>{trace.evidenceProvided ? tApp("yes") : tApp("no")}</dd></>)}
-              {trace.notes.length > 0 && (
-                <dd className="col-span-2 mt-1 text-xs text-muted">
-                  <ul className="list-disc pl-4">
-                    {trace.notes.map((n, i) => (
-                      <li key={i}>{t.has(`notes.${n.code}`) ? t(`notes.${n.code}`, { detail: n.detail ?? "" }) : n.code}</li>
-                    ))}
-                  </ul>
-                </dd>
-              )}
-            </dl>
-          ) : (
-            <p className="text-sm text-muted">{t("noScore")}</p>
-          )}
-          {score?.dimensions[dimension.code] && <p className="mt-3 text-xs text-muted">{ratingSummary(ts, locale, score.dimensions[dimension.code]!, "dimension")}</p>}
         </Section>
 
         <EvidencePanel assessmentId={assessment.id} criterionId={criterionId} evidence={evidence} canWrite={editable || (can("evidence.upload") && writableStatus)} onChange={reload} />
 
-        <Section title={t("history")}>
-          {history.data?.revisions.length ? (
-            <ol className="flex flex-col gap-2 text-sm">
-              {[...history.data.revisions].reverse().map((r) => (
-                <li key={r.id} className="border-l-2 border-line pl-3">
-                  <p>{t("revision", { revision: r.revision })} · {r.ratingLevel ? t("levelN", { level: r.ratingLevel }) : r.qualitativeCategory ? categoryLabel(r.qualitativeCategory) : r.notAssessable ? t("notAssessable") : "—"} · <StatusBadge status={r.status} /></p>
-                  <p className="text-xs text-muted">{r.enteredBy.name} · {formatDateTime(r.enteredAt, locale)} · {t(`source.${r.source}`)}</p>
-                </li>
-              ))}
-              {history.data.reviews.map((rv) => (
-                <li key={`${rv.responseId}-${rv.at}`} className="border-l-2 border-primary pl-3 text-xs text-muted">
-                  {t(`review.${rv.action}`, { revision: rv.revision, name: rv.reviewer.name })} {rv.reason && `· ${rv.reason}`}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="text-sm text-muted">{t("noHistory")}</p>
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-[var(--radius-control)] border border-line bg-white px-4 py-3 shadow-[0_-4px_16px_rgba(20,28,56,0.04)]">
+          <span className="mr-auto flex min-w-0 items-center gap-2 text-xs text-muted">
+            {prev && (
+              <Link href={`/assessments/${assessment.id}/criteria/${prev.id}`} aria-label={t("previousCriterion", { id: prev.id })} className="grid h-7 w-7 place-items-center rounded-md border border-line hover:bg-subtle">
+                <ArrowLeft size={14} aria-hidden />
+              </Link>
+            )}
+            {next && (
+              <Link href={`/assessments/${assessment.id}/criteria/${next.id}`} aria-label={t("nextCriterion", { id: next.id })} className="grid h-7 w-7 place-items-center rounded-md border border-line hover:bg-subtle">
+                <ArrowRight size={14} aria-hidden />
+              </Link>
+            )}
+            <span className="truncate">
+              {dirty ? t("unsaved") : savedAt ? t("savedAt", { at: formatDateTime(savedAt, locale) }) : response ? t("revisionStatus", { revision: response.revision, status: tStatus(status).toLowerCase() }) : ""}
+            </span>
+          </span>
+          {editable && (
+            <>
+              <Button variant="secondary" disabled={busy || invalid || !dirty} onClick={() => void save(false)}>{busy ? tApp("saving") : t("saveDraft")}</Button>
+              <Button icon={Send} disabled={!canSubmit} onClick={() => void save(true)}>{t("saveSubmit")}</Button>
+            </>
           )}
-        </Section>
-      </aside>
+        </div>
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-4">
+          <Section title={t("asks")}>
+            <div className="flex flex-col gap-3 text-sm leading-6">
+              <p className="text-ink">{criterion.text}</p>
+              {dimension.assessmentQuestion && <p className="text-muted">{dimension.assessmentQuestion}</p>}
+              {criterion.requirementSteps.length > 0 && (
+                <div>
+                  <p className="font-medium text-ink">{t("steps")}</p>
+                  <ol className="flex flex-col gap-0.5 text-xs leading-5 text-muted">
+                    {criterion.requirementSteps.map((step) => <li key={step.index}>{step.index} {step.text}</li>)}
+                  </ol>
+                </div>
+              )}
+              {criterion.evidencePrompt && <Guide title={t("evidencePrompt")} text={criterion.evidencePrompt} />}
+              {criterion.evidenceExamples.length > 0 && (
+                <div>
+                  <p className="font-medium text-ink">{t("examples")}</p>
+                  <ul className="list-disc pl-5 text-xs leading-5 text-muted">
+                    {criterion.evidenceExamples.map((ex) => (
+                      <li key={ex.text}>{ex.text} ({tc(ex.evidenceClass)})</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {criterion.principleStatement && <Guide title={t("principleStatement")} text={criterion.principleStatement} />}
+              {criterion.bestPractices && <Guide title={t("bestPractices")} text={criterion.bestPractices} />}
+              {criterion.recommendedStandards && <Guide title={t("standards")} text={criterion.recommendedStandards} />}
+              {criterion.missingGuidance.length > 0 && <Notice>{t("guidancePending")}</Notice>}
+              {(dimension.principleLabels.length > 0 || criterion.frameworkMappings.length > 0) && (
+                <p className="text-xs text-muted">
+                  {[t("dimension", { code: dimension.code }) + ` · ${dimension.name}`, ...dimension.principleLabels, ...criterion.frameworkMappings].join(" · ")}
+                </p>
+              )}
+            </div>
+          </Section>
+
+          <Section title={t("liveTitle")} description={t("liveIntro")}>
+            {trace ? (
+              <div className="flex flex-col gap-2">
+                <Fact label={t("yourLevel")} value={t(`trace.${trace.status}`, { level: formatDecimal(trace.finalLevel ?? null, locale) })} />
+                {trace.qualLevel && <Fact label={t("qualLevel")} value={formatDecimal(trace.qualLevel, locale)} />}
+                {trace.quantLevel && <Fact label={t("quantLevel")} value={formatDecimal(trace.quantLevel, locale)} />}
+                {trace.cap && <Fact label={t("cap")} value={`${trace.cap.evidenceClass === "none" ? t("noEvidence") : tc(trace.cap.evidenceClass)} → ${t("levelN", { level: trace.cap.level })}`} />}
+                {trace.finalLevel && <Fact label={t("finalLevel")} value={<span className="font-mono">{formatDecimal(trace.finalLevel, locale)}</span>} />}
+                {trace.evidenceProvided !== undefined && <Fact label={t("evidenceProvided")} value={trace.evidenceProvided ? tApp("yes") : tApp("no")} />}
+                {score?.dimensions[dimension.code] && <Fact label={t("dimension", { code: dimension.code })} value={ratingSummary(ts, locale, score.dimensions[dimension.code]!, "dimension")} />}
+                {trace.notes.length > 0 && (
+                  <ul className="list-disc pl-4 text-xs leading-5 text-muted">
+                    {trace.notes.map((n, i) => (
+                      <li key={i}>{t.has(`notes.${n.code}`) ? t(`notes.${n.code}`, { detail: n.detail ?? "" }) : n.code}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-muted">{t("noScore")}</p>
+            )}
+          </Section>
+
+          <section id="history" className="scroll-mt-24">
+            <Section title={t("history")}>
+              {history.data?.revisions.length ? (
+                <ol className="flex flex-col gap-3 text-sm">
+                  {[...history.data.revisions].reverse().map((r, i) => (
+                    <li key={r.id} className="flex gap-3">
+                      <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full ${i === 0 ? "bg-iqas-amber" : "bg-primary text-white"}`} aria-hidden>
+                        {i === 0 ? <span className="h-1.5 w-1.5 rounded-full bg-iqas-deep" /> : <Check size={12} strokeWidth={3} />}
+                      </span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-ink">{t("revision", { revision: r.revision })} · {r.enteredBy.name}</span>
+                        <span className="text-xs text-muted">
+                          {formatDateTime(r.enteredAt, locale)} · {r.ratingLevel ? t("levelN", { level: r.ratingLevel }) : r.qualitativeCategory ? categoryLabel(r.qualitativeCategory) : r.notAssessable ? t("notAssessable") : "—"} · {tStatus(r.status).toLowerCase()} · {t(`source.${r.source}`)}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                  {history.data.reviews.map((rv) => (
+                    <li key={`${rv.responseId}-${rv.at}`} className="border-l-2 border-primary pl-3 text-xs text-muted">
+                      {t(`review.${rv.action}`, { revision: rv.revision, name: rv.reviewer.name })} {rv.reason && `· ${rv.reason}`}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-sm text-muted">{t("noHistory")}</p>
+              )}
+            </Section>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -518,8 +552,8 @@ export default function CriterionPage({ params }: { params: Promise<{ id: string
 function Guide({ title, text }: { title: string; text: string }) {
   return (
     <div>
-      <p className="font-medium">{title}</p>
-      <p className="whitespace-pre-line leading-6 text-muted">{text}</p>
+      <p className="font-medium text-ink">{title}</p>
+      <p className="whitespace-pre-line text-xs leading-5 text-muted">{text}</p>
     </div>
   );
 }

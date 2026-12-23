@@ -1,29 +1,25 @@
+"use client";
 import type { ReactNode } from "react";
-import { LanguageSwitch } from "./language-switch";
+import { LanguageMenu } from "./language-switch";
 import { LOGO_SRC } from "@/lib/assets";
 
-/** The frame around sign-in and invitation screens: QEIT branding on the left, the form on the right. */
-export function AuthFrame({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
+/**
+ * The Access screens from the Figma design: the isolated IQAS logo over a 440px white card on iqas-deep.
+ * Signed out there is no navigation, only a way back in. The language switch stays, top right.
+ */
+export function AuthFrame({ title, intro, children }: { title?: ReactNode; intro?: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1fr_520px]">
-      <div className="hidden flex-col justify-between bg-iqas-navy p-10 text-white lg:flex">
-        <img src={LOGO_SRC} alt="Project IQAS" className="h-12 w-auto self-start" />
-        <div>
-          <p className="font-display text-4xl font-semibold">QEIT</p>
-          <p className="mt-2 max-w-md text-lg leading-7 text-white/75">Quality Evaluation and Improvement Tool</p>
-          <p className="mt-1 text-xs font-medium uppercase tracking-[0.14em] text-iqas-amber">Instant and inclusive payment systems</p>
-        </div>
-        <p className="text-xs text-white/50">Apache 2.0 · Runs in your own environment</p>
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-iqas-deep px-4 py-8 sm:py-12">
+      <div className="absolute right-4 top-4">
+        <LanguageMenu />
       </div>
-      <main id="main" className="flex flex-col justify-center px-6 py-10 sm:px-12">
-        <div className="mb-8 flex items-center justify-between">
-          <img src={LOGO_SRC} alt="Project IQAS" className="h-9 w-auto rounded bg-iqas-navy p-1 lg:hidden" />
-          <span className="lg:hidden" />
-          <LanguageSwitch />
+      <main id="main" tabIndex={-1} className="flex w-full max-w-[440px] flex-col items-center gap-6">
+        <img src={LOGO_SRC} alt="Project IQAS" width={90} height={36} className="h-9 w-[90px] object-contain" />
+        <div className="animate-in w-full rounded-[var(--radius-control)] bg-white p-5 shadow-[0_24px_60px_rgba(4,10,24,0.45)] sm:p-7">
+          {title && <h1 className="text-[22px] font-medium leading-7 text-ink">{title}</h1>}
+          {intro && <div className="text-sm leading-5 text-muted">{intro}</div>}
+          <div className={title ? "pt-6" : undefined}>{children}</div>
         </div>
-        <h1 className="text-2xl font-medium text-ink">{title}</h1>
-        {intro && <p className="mt-1 text-base leading-6 text-muted">{intro}</p>}
-        <div className="mt-6">{children}</div>
       </main>
     </div>
   );

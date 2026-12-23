@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Download, Eye, FileCheck2, PenLine, Plus, RefreshCw, Search } from "lucide-react";
-import { Badge, Button, Checkbox, Field, Input, Modal, PageHeader, Section, SegmentedTabs, Select, Textarea } from "@/components/ui";
+import { Download, Eye, FileCheck2, PenLine, Plus, RefreshCw, Search, Bot, KeyRound } from "lucide-react";
+import { Badge, Button, Checkbox, Field, Input, Modal, PageHeader, Section, SegmentedTabs, Select, Textarea, ButtonLink } from "@/components/ui";
 import { ErrorBox, Loading, Notice } from "@/components/common";
 import { call, fileUrl } from "@/lib/api";
 import { formatDateTime, formatDecimal } from "@/lib/format";
@@ -16,6 +16,7 @@ type Tab = (typeof TABS)[number];
 /** The criteria library: versions and their content, weight sets, scoring rules, principles, crosswalk, report catalogue. */
 export default function LibraryPage() {
   const t = useTranslations("library");
+  const tShell = useTranslations("shell");
   const tApp = useTranslations("app");
   const { can } = useSession();
   const manage = can("library.manage");
@@ -25,7 +26,7 @@ export default function LibraryPage() {
   if (!can("library.read")) return <ErrorBox error={tApp("noAccess")} />;
   return (
     <>
-      <PageHeader title={t("title")} description={t("intro")} actions={manage ? <ReloadButton /> : undefined} />
+      <PageHeader title={t("title")} description={t("intro")} actions={<>{can("api_clients.manage") && <ButtonLink href="/api-clients" variant="secondary" icon={KeyRound}>{tShell("crumbs.api-clients")}</ButtonLink>}{can("settings.manage") && <ButtonLink href="/ai" variant="secondary" icon={Bot}>{tShell("crumbs.ai")}</ButtonLink>}{manage && <ReloadButton />}</>} />
       <div className="mb-5 overflow-x-auto">
         <SegmentedTabs label={t("title")} options={labels} value={labels[tabs.indexOf(tab)]} onChange={(label) => setTab(tabs[labels.indexOf(label)])} />
       </div>

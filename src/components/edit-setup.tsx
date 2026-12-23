@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Settings2 } from "lucide-react";
+import { PenLine, Settings2 } from "lucide-react";
 import { Button, Field, Input, Modal, Select } from "./ui";
 import { ErrorBox, Loading } from "./common";
 import { call } from "@/lib/api";
@@ -16,7 +16,7 @@ type Form = {
  * Edits an assessment's setup while it is a draft: title, period, kind, scope, and the library, weights and scoring
  * rules it is fixed to. Reads the assessment afresh before editing, so nobody saves over a newer change.
  */
-export function EditSetup({ assessmentId, onSaved }: { assessmentId: string; onSaved: () => Promise<void> }) {
+export function EditSetup({ assessmentId, onSaved, trigger = "button" }: { assessmentId: string; onSaved: () => Promise<void>; trigger?: "button" | "link" }) {
   const t = useTranslations("assessments");
   const ts = useTranslations("setup");
   const tApp = useTranslations("app");
@@ -69,7 +69,13 @@ export function EditSetup({ assessmentId, onSaved }: { assessmentId: string; onS
   };
   return (
     <>
-      <Button variant="secondary" icon={Settings2} onClick={() => void start()}>{ts("edit")}</Button>
+      {trigger === "link" ? (
+        <button type="button" onClick={() => void start()} className="inline-flex items-center gap-1.5 self-start rounded-md text-sm text-ink hover:text-primary">
+          <PenLine size={16} aria-hidden /> {ts("edit")}
+        </button>
+      ) : (
+        <Button variant="secondary" icon={Settings2} onClick={() => void start()}>{ts("edit")}</Button>
+      )}
       <Modal
         open={open}
         onClose={() => setOpen(false)}
