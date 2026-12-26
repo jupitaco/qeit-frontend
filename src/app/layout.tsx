@@ -1,18 +1,29 @@
+import { Toaster } from "@/components/ui/sonner";
+import { Providers } from "@/context/providers";
+import { SessionProvider } from "@/lib/session";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
-import { SessionProvider } from "@/lib/session";
+import NextTopLoader from "nextjs-toploader";
+import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "QEIT",
-  description: "Quality Evaluation and Improvement Tool for instant payment systems",
-  icons: { icon: "/favicon.png" },
+  title: {
+    default: "QEIT",
+    template: "%s | QEIT",
+  },
+  description:
+    "Quality Evaluation and Improvement Tool for instant payment systems",
+  icons: { icon: "/images/favicon.png" },
   robots: { index: false, follow: false },
 };
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
   const locale = await getLocale();
   const messages = await getMessages();
   const t = await getTranslations("app");
@@ -23,8 +34,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {t("skip")}
         </a>
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <SessionProvider>{children}</SessionProvider>
+          <Providers>
+            {/* {children} */}
+            <SessionProvider>{children}</SessionProvider>
+          </Providers>
         </NextIntlClientProvider>
+        <Toaster position="top-right" className="font-sans!" />
+        <NextTopLoader showSpinner={false} />
       </body>
     </html>
   );

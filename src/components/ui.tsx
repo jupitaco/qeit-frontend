@@ -1,15 +1,5 @@
 "use client";
 
-import type {
-  ComponentPropsWithRef,
-  InputHTMLAttributes,
-  KeyboardEvent as ReactKeyboardEvent,
-  ReactNode,
-  SelectHTMLAttributes,
-  TextareaHTMLAttributes,
-} from "react";
-import { useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
 import {
   AlertTriangle,
   BadgeCheck,
@@ -22,6 +12,16 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
+import type {
+  ComponentPropsWithRef,
+  InputHTMLAttributes,
+  KeyboardEvent as ReactKeyboardEvent,
+  ReactNode,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 /*
  * Manatzy HR dashboard kit components, themed with the retained IQAS palette.
@@ -31,18 +31,26 @@ import {
  * modals with a 52px divided header and a round close button.
  */
 
-const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
+const cx = (...parts: (string | false | null | undefined)[]) =>
+  parts.filter(Boolean).join(" ");
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "accent" | "inverse";
+type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "ghost"
+  | "danger"
+  | "accent"
+  | "inverse";
 type ButtonSize = "sm" | "md" | "lg";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-white hover:bg-primary-hover disabled:bg-primary/40",
+  primary:
+    "bg-primary text-white hover:bg-primary-hover disabled:bg-primary/40",
   secondary:
     "border border-line-strong bg-white text-ink shadow-[var(--shadow-press)] hover:bg-subtle disabled:text-faint",
   ghost: "text-ink hover:bg-subtle disabled:text-faint",
   danger:
-    "border border-[#e5c3b9] bg-white text-danger shadow-[var(--shadow-press)] hover:bg-danger-soft",
+    "border border-[#e5c3b9] bg-white text-danger shadow-[var(--shadow-press)] hover:bg-danger-50",
   accent: "bg-iqas-amber text-iqas-deep hover:bg-[#f7b744] disabled:opacity-40",
   inverse: "border border-white/15 text-white/90 hover:bg-white/10",
 };
@@ -133,9 +141,18 @@ export function ButtonLink({
 type CalloutTone = "info" | "success" | "amber" | "danger";
 const calloutTones: Record<CalloutTone, { box: string; icon: LucideIcon }> = {
   info: { box: "border-[#d9def0] bg-primary-soft text-primary", icon: Info },
-  success: { box: "border-[#cfe3d4] bg-[#eef7f0] text-[#2f6b3a]", icon: CheckCircle2 },
-  amber: { box: "border-[#f0d9a8] bg-[#fff6e3] text-[#7a4f08]", icon: AlertTriangle },
-  danger: { box: "border-[#e5c3b9] bg-danger-soft text-[#8a3a28]", icon: AlertTriangle },
+  success: {
+    box: "border-[#cfe3d4] bg-[#eef7f0] text-[#2f6b3a]",
+    icon: CheckCircle2,
+  },
+  amber: {
+    box: "border-[#f0d9a8] bg-[#fff6e3] text-[#7a4f08]",
+    icon: AlertTriangle,
+  },
+  danger: {
+    box: "border-[#e5c3b9] bg-danger-50 text-[#8a3a28]",
+    icon: AlertTriangle,
+  },
 };
 
 /** Kit Callout: a tinted box with an 18px icon, an optional medium title, the body, and an optional action. */
@@ -176,7 +193,15 @@ export function Callout({
 }
 
 /** A fact in a subtle box: a 12px muted label over a 14px medium value (Pinned configuration). */
-export function Fact({ label, value, plain }: { label: ReactNode; value: ReactNode; plain?: boolean }) {
+export function Fact({
+  label,
+  value,
+  plain,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  plain?: boolean;
+}) {
   return (
     <div
       className={cx(
@@ -185,7 +210,9 @@ export function Fact({ label, value, plain }: { label: ReactNode; value: ReactNo
       )}
     >
       <p className="text-xs leading-4 text-muted">{label}</p>
-      <p className="text-sm font-medium leading-5 text-ink break-words">{value}</p>
+      <p className="text-sm font-medium leading-5 text-ink break-words">
+        {value}
+      </p>
     </div>
   );
 }
@@ -230,9 +257,18 @@ export function Stepper({
                     : "border border-line bg-white text-muted",
               )}
             >
-              {done ? <Check size={13} strokeWidth={2.5} aria-hidden /> : index + 1}
+              {done ? (
+                <Check size={13} strokeWidth={2.5} aria-hidden />
+              ) : (
+                index + 1
+              )}
             </span>
-            <span className={cx("truncate text-sm leading-5", done || now ? "font-medium text-ink" : "text-muted")}>
+            <span
+              className={cx(
+                "truncate text-sm leading-5",
+                done || now ? "font-medium text-ink" : "text-muted",
+              )}
+            >
               {step}
             </span>
           </li>
@@ -254,18 +290,30 @@ export function Pagination({
   pageSize: number;
   total: number;
   onPage: (page: number) => void;
-  labels: { previous: string; next: string; range: (from: number, to: number, total: number) => string; page: (n: number) => string };
+  labels: {
+    previous: string;
+    next: string;
+    range: (from: number, to: number, total: number) => string;
+    page: (n: number) => string;
+  };
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (total === 0) return null;
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
-  const near = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => pages <= 7 || n === 1 || n === pages || Math.abs(n - page) <= 2);
+  const near = Array.from({ length: pages }, (_, i) => i + 1).filter(
+    (n) => pages <= 7 || n === 1 || n === pages || Math.abs(n - page) <= 2,
+  );
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2">
-      <p className="text-xs leading-4 text-muted">{labels.range(from, to, total)}</p>
+      <p className="text-xs leading-4 text-muted">
+        {labels.range(from, to, total)}
+      </p>
       {pages > 1 && (
-        <nav aria-label={labels.range(from, to, total)} className="flex items-center gap-1">
+        <nav
+          aria-label={labels.range(from, to, total)}
+          className="flex items-center gap-1"
+        >
           <button
             type="button"
             disabled={page === 1}
@@ -276,7 +324,9 @@ export function Pagination({
           </button>
           {near.map((n, i) => (
             <span key={n} className="flex items-center">
-              {i > 0 && near[i - 1] !== n - 1 && <span className="px-1 text-xs text-muted">…</span>}
+              {i > 0 && near[i - 1] !== n - 1 && (
+                <span className="px-1 text-xs text-muted">…</span>
+              )}
               <button
                 type="button"
                 aria-label={labels.page(n)}
@@ -284,7 +334,9 @@ export function Pagination({
                 onClick={() => onPage(n)}
                 className={cx(
                   "grid h-7 min-w-7 place-items-center rounded-md px-1.5 text-xs",
-                  n === page ? "bg-primary text-white" : "text-ink hover:bg-subtle",
+                  n === page
+                    ? "bg-primary text-white"
+                    : "text-ink hover:bg-subtle",
                 )}
               >
                 {n}
@@ -326,9 +378,13 @@ export function IconButton({
       title={label}
       className={cx(
         "relative inline-grid shrink-0 place-items-center transition disabled:cursor-not-allowed disabled:opacity-50",
-        size === "md" ? "h-10 w-10 rounded-[var(--radius-control)]" : "h-7 w-7 rounded-full",
-        tone === "light" && "border border-line bg-white text-ink hover:bg-subtle",
-        tone === "dark" && "border border-white/15 text-white/80 hover:bg-white/10",
+        size === "md"
+          ? "h-10 w-10 rounded-[var(--radius-control)]"
+          : "h-7 w-7 rounded-full",
+        tone === "light" &&
+          "border border-line bg-white text-ink hover:bg-subtle",
+        tone === "dark" &&
+          "border border-white/15 text-white/80 hover:bg-white/10",
         tone === "plain" && "text-muted hover:bg-subtle hover:text-ink",
         className,
       )}
@@ -367,7 +423,8 @@ const controlBase =
   "w-full rounded-[var(--radius-control)] border border-line bg-white text-ink placeholder:text-placeholder outline-none transition focus:border-primary";
 
 /** Kit input: 48px, 16px text. Compact (40px, 14px) for table rows and toolbars. */
-const controlSize = (compact?: boolean) => (compact ? "h-10 text-sm" : "h-12 text-base");
+const controlSize = (compact?: boolean) =>
+  compact ? "h-10 text-sm" : "h-12 text-base";
 
 export function Input({
   prefix,
@@ -382,7 +439,10 @@ export function Input({
 }) {
   if (!prefix && !Icon) {
     return (
-      <input className={cx(controlBase, controlSize(compact), "px-3", className)} {...props} />
+      <input
+        className={cx(controlBase, controlSize(compact), "px-3", className)}
+        {...props}
+      />
     );
   }
   return (
@@ -403,10 +463,17 @@ export function Input({
   );
 }
 
-export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({
+  className,
+  ...props
+}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
-      className={cx(controlBase, "min-h-24 px-3 py-3 text-base leading-6", className)}
+      className={cx(
+        controlBase,
+        "min-h-24 px-3 py-3 text-base leading-6",
+        className,
+      )}
       {...props}
     />
   );
@@ -418,7 +485,10 @@ export function Select({
   compact,
   children,
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { tone?: "light" | "dark"; compact?: boolean }) {
+}: SelectHTMLAttributes<HTMLSelectElement> & {
+  tone?: "light" | "dark";
+  compact?: boolean;
+}) {
   return (
     <div className={cx("relative", className)}>
       <select
@@ -445,7 +515,8 @@ export function Select({
 }
 
 /** True when the caller already set the padding, so the default is left off. */
-const setsPadding = (className?: string) => /(^|\s)(md:|lg:)?p-/.test(className ?? "");
+const setsPadding = (className?: string) =>
+  /(^|\s)(md:|lg:)?p-/.test(className ?? "");
 
 /**
  * Kit section containers.
@@ -482,7 +553,9 @@ export function Section({
           <div className="flex items-center gap-3 px-2 py-1.5">
             <div className="min-w-0 flex-1">
               {title && <h2 className="text-lg leading-7 text-ink">{title}</h2>}
-              {description && <p className="text-sm text-muted">{description}</p>}
+              {description && (
+                <p className="text-sm text-muted">{description}</p>
+              )}
             </div>
             {action}
           </div>
@@ -510,7 +583,9 @@ export function Section({
         <div className="flex min-h-[54px] flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
           <div className="min-w-0 flex-1">
             {title && <h2 className="text-base leading-6 text-ink">{title}</h2>}
-            {description && <p className="text-sm leading-5 text-muted">{description}</p>}
+            {description && (
+              <p className="text-sm leading-5 text-muted">{description}</p>
+            )}
           </div>
           {action}
         </div>
@@ -528,10 +603,19 @@ export function Section({
   );
 }
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
+export function Card({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <div
-      className={cx("rounded-[var(--radius-control)] border border-line bg-white p-4", className)}
+      className={cx(
+        "rounded-[var(--radius-control)] border border-line bg-white p-4",
+        className,
+      )}
     >
       {children}
     </div>
@@ -553,9 +637,17 @@ export function PageHeader({
     <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div className="flex min-w-0 flex-col gap-0.5">
         <h1 className="text-xl leading-7 text-ink">{title}</h1>
-        {description && <p className="max-w-3xl text-base leading-6 text-muted">{description}</p>}
+        {description && (
+          <p className="max-w-3xl text-base leading-6 text-muted">
+            {description}
+          </p>
+        )}
       </div>
-      {actions && <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:flex-wrap [&>*]:w-full sm:[&>*]:w-auto">{actions}</div>}
+      {actions && (
+        <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:flex-wrap [&>*]:w-full sm:[&>*]:w-auto">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }
@@ -566,7 +658,10 @@ export function Breadcrumbs({ items }: { items: string[] }) {
       {items.map((item, index) => {
         const last = index === items.length - 1;
         return (
-          <span key={`${item}-${index}`} className="flex min-w-0 items-center gap-1">
+          <span
+            key={`${item}-${index}`}
+            className="flex min-w-0 items-center gap-1"
+          >
             <span
               className={cx(
                 "truncate text-base tracking-[-0.01em] md:text-lg",
@@ -575,7 +670,12 @@ export function Breadcrumbs({ items }: { items: string[] }) {
             >
               {item}
             </span>
-            {!last && <ChevronRight size={20} className="hidden shrink-0 text-muted sm:block" />}
+            {!last && (
+              <ChevronRight
+                size={20}
+                className="hidden shrink-0 text-muted sm:block"
+              />
+            )}
           </span>
         );
       })}
@@ -583,7 +683,13 @@ export function Breadcrumbs({ items }: { items: string[] }) {
   );
 }
 
-type BadgeTone = "neutral" | "primary" | "amber" | "success" | "danger" | "violet";
+type BadgeTone =
+  | "neutral"
+  | "primary"
+  | "amber"
+  | "success"
+  | "danger"
+  | "violet";
 
 /** Kit status chip: white, outlined, a 6px dot and coloured 12px text. */
 const badgeTones: Record<BadgeTone, { text: string; dot: string }> = {
@@ -619,7 +725,10 @@ export function Badge({
         <Icon size={12} />
       ) : (
         tone !== "neutral" && (
-          <span aria-hidden className={cx("h-1.5 w-1.5 rounded-full", badgeTones[tone].dot)} />
+          <span
+            aria-hidden
+            className={cx("h-1.5 w-1.5 rounded-full", badgeTones[tone].dot)}
+          />
         )
       )}
       {children}
@@ -639,7 +748,9 @@ export function CountBadge({
     <span
       className={cx(
         "grid h-5 min-w-5 shrink-0 place-items-center rounded px-1 text-xs font-medium",
-        tone === "danger" ? "bg-[#e5484d] text-white" : "bg-iqas-amber text-iqas-deep",
+        tone === "danger"
+          ? "bg-[#e5484d] text-white"
+          : "bg-iqas-amber text-iqas-deep",
       )}
     >
       {children}
@@ -738,7 +849,12 @@ export function Checkbox({
       >
         {checked && <Check size={13} strokeWidth={3} />}
       </span>
-      <span className={cx("text-sm leading-6", tone === "light" ? "text-ink" : "text-white/85")}>
+      <span
+        className={cx(
+          "text-sm leading-6",
+          tone === "light" ? "text-ink" : "text-white/85",
+        )}
+      >
         {children}
       </span>
     </label>
@@ -915,7 +1031,11 @@ export function InfoTip({
         hidden={!open}
         className={cx(
           "absolute top-full z-30 mt-2 w-64 max-w-[80vw] rounded-[10px] bg-[#1b1f2b] px-3 py-2 text-left text-xs font-normal leading-5 text-white shadow-[var(--shadow-float)]",
-          align === "start" ? "left-0" : align === "end" ? "right-0" : "left-1/2 -translate-x-1/2",
+          align === "start"
+            ? "left-0"
+            : align === "end"
+              ? "right-0"
+              : "left-1/2 -translate-x-1/2",
         )}
       >
         {children}
@@ -956,7 +1076,10 @@ export function StatTile({
           {Icon && <Icon size={16} className="mt-0.5 shrink-0 text-muted" />}
           <span className="min-w-0">{label}</span>
           {info && !onClick && (
-            <InfoTip term={typeof label === "string" ? label : "this figure"} align={infoAlign}>
+            <InfoTip
+              term={typeof label === "string" ? label : "this figure"}
+              align={infoAlign}
+            >
               {info}
             </InfoTip>
           )}
@@ -1070,9 +1193,9 @@ export function Modal({
         return;
       }
       if (event.key !== "Tab" || !box) return;
-      const items = Array.from(box.querySelectorAll<HTMLElement>(focusable)).filter(
-        (item) => item.offsetParent !== null,
-      );
+      const items = Array.from(
+        box.querySelectorAll<HTMLElement>(focusable),
+      ).filter((item) => item.offsetParent !== null);
       if (!items.length) {
         event.preventDefault();
         box.focus();
@@ -1080,7 +1203,10 @@ export function Modal({
       }
       const first = items[0];
       const last = items[items.length - 1];
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === box)) {
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || document.activeElement === box)
+      ) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -1097,7 +1223,10 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className={cx("fixed inset-0 z-50 flex bg-[#141c38]/40", drawer ? "justify-end" : "items-center justify-center p-4")}
+      className={cx(
+        "fixed inset-0 z-50 flex bg-[#141c38]/40",
+        drawer ? "justify-end" : "items-center justify-center p-4",
+      )}
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
@@ -1111,7 +1240,14 @@ export function Modal({
           "flex w-full flex-col overflow-hidden border-line bg-white shadow-[var(--shadow-float)] outline-none",
           drawer
             ? "animate-drawer-right h-full max-w-[480px] border-l"
-            : cx("animate-pop max-h-[90vh] rounded-[var(--radius-control)] border", size === "sm" ? "max-w-[408px]" : size === "md" ? "max-w-lg" : "max-w-2xl"),
+            : cx(
+                "animate-pop max-h-[90vh] rounded-[var(--radius-control)] border",
+                size === "sm"
+                  ? "max-w-[408px]"
+                  : size === "md"
+                    ? "max-w-lg"
+                    : "max-w-2xl",
+              ),
         )}
       >
         {title && (
@@ -1164,7 +1300,9 @@ export function SuccessModal({
           </span>
         </span>
         <div className="flex flex-col gap-0.5">
-          <p className="text-lg font-medium tracking-[-0.01em] text-ink">{title}</p>
+          <p className="text-lg font-medium tracking-[-0.01em] text-ink">
+            {title}
+          </p>
           <p className="text-sm leading-6 text-muted">{body}</p>
         </div>
         <Button size="md" onClick={onClose}>
@@ -1196,7 +1334,9 @@ export function MenuItem({
       aria-current={active ? "page" : undefined}
       className={cx(
         "flex h-[37px] w-full items-center gap-3 rounded-[var(--radius-control)] px-3 text-left text-sm transition",
-        active ? "bg-white text-ink" : "text-white/65 hover:bg-white/[0.06] hover:text-white",
+        active
+          ? "bg-white text-ink"
+          : "text-white/65 hover:bg-white/[0.06] hover:text-white",
       )}
     >
       <Icon

@@ -1,8 +1,8 @@
 "use client";
-import { useTranslations } from "next-intl";
-import { Home } from "lucide-react";
-import { AuthFrame } from "@/components/auth-frame";
+import { AuthFrame } from "@/components/auth/auth-frame";
 import { ButtonLink } from "@/components/ui";
+import { Home } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 /** Page not found (System states): what happened, and one way back. */
 export default function NotFound() {

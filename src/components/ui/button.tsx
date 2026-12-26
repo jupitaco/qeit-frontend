@@ -1,0 +1,121 @@
+import { cn } from "cn";
+import { LucideIcon } from "lucide-react";
+import Link, { LinkProps } from "next/link";
+import React, { ComponentPropsWithoutRef } from "react";
+import Spinner from "./skeleton/spinner";
+
+export type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "danger"
+  | "outline"
+  | "ghost";
+
+export type ButtonSize = "sm" | "md" | "lg";
+
+const buttonVariants: Record<ButtonVariant, string> = {
+  primary:
+    "bg-primary text-white hover:bg-primary-hover disabled:bg-primary/40",
+  secondary: "bg-secondary text-white hover:opacity-90",
+  danger: "bg-red-500 text-white hover:opacity-90 disabled:bg-red-500/40",
+  outline:
+    "border border-grey-200 text-grey-900 bg-transparent hover:bg-grey-25",
+  ghost: "text-grey-900 hover:bg-grey-25",
+};
+
+const buttonSizes: Record<ButtonSize, string> = {
+  sm: "min-h-[36px] px-4 py-2 text-xs gap-1.5",
+  md: "min-h-[42px] px-6 py-2.5 text-sm gap-2",
+  lg: "min-h-[48px] px-8 py-3 text-base gap-2.5",
+};
+
+type BaseButtonProps = {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  icon?: React.ElementType;
+  iconRight?: React.ElementType;
+  block?: boolean;
+  isLoading?: boolean;
+  contentClassName?: string;
+  className?: string;
+  children: React.ReactNode;
+};
+
+type ButtonAsButton = BaseButtonProps &
+  Omit<ComponentPropsWithoutRef<"button">, keyof BaseButtonProps> & {
+    href?: undefined;
+  };
+
+type ButtonAsLink = BaseButtonProps &
+  Omit<LinkProps, keyof BaseButtonProps> &
+  Omit<ComponentPropsWithoutRef<"a">, keyof BaseButtonProps> & {
+    href: string;
+  };
+
+export type ButtonProps = ButtonAsButton | ButtonAsLink;
+
+export function Button({
+  variant = "primary",
+  size = "lg",
+  icon: Icon,
+  iconRight: IconRight,
+  block = false,
+  isLoading = false,
+  contentClassName,
+  className,
+  children,
+  ...props
+}: ButtonProps) {
+  const iconSize = size === "sm" ? 14 : size === "lg" ? 18 : 16;
+
+  const isDisabled = "disabled" in props ? Boolean(props.disabled) : false;
+
+  const combinedClasses = cn(
+    "inline-flex items-center justify-center rounded-[8px] font-medium tracking-[0.112px] whitespace-nowrap transition-all duration-150 ease-in-out",
+    buttonVariants[variant],
+    buttonSizes[size],
+    block ? "w-full shrink" : "shrink-0",
+    (isLoading || isDisabled) &&
+      "opacity-50 cursor-not-allowed pointer-events-none",
+    className,
+  );
+
+  const innerContent = (
+    <span
+      className={cn(
+        "flex items-center justify-center gap-2 transition-all",
+        contentClassName,
+      )}
+    >
+      {isLoading && <Spinner />}
+      {!isLoading && Icon && <Icon size={iconSize} aria-hidden />}
+      {children}
+      {IconRight && <IconRight size={iconSize} aria-hidden />}
+    </span>
+  );
+
+  // Automatically render Next.js Link if `href` is passed (no `link={true}` prop needed)
+  if ("href" in props && props.href !== undefined) {
+    const { href, ...linkProps } = props as ButtonAsLink;
+    return (
+      <Link href={href} className={combinedClasses} {...linkProps}>
+        {innerContent}
+      </Link>
+    );
+  }
+
+  const { type = "button", disabled, ...buttonProps } = props as ButtonAsButton;
+
+  return (
+    <button
+      type={type}
+      disabled={isLoading || disabled}
+      className={combinedClasses}
+      {...buttonProps}
+    >
+      {innerContent}
+    </button>
+  );
+}
+
+export default Button;

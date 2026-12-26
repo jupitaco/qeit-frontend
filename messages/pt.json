@@ -21,6 +21,7 @@
     "optional": "Opcional",
     "required": "Obrigatório",
     "retry": "Tentar de novo",
+    "reload": "Recarregar",
     "copy": "Copiar",
     "copied": "Copiado",
     "errorTitle": "Ocorreu um problema",
