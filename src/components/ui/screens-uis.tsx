@@ -1,7 +1,7 @@
-import { cn } from "cn";
 import { getUserInitials } from "@/utils/helpers";
-import { ReactNode } from "react";
+import { cn } from "cn";
 import { Info } from "lucide-react";
+import { ReactNode } from "react";
 import GoBackBtn from "./go-back-btn";
 
 export const IconWrapper = ({
@@ -171,6 +171,32 @@ export const SectionHeader = ({
     </header>
   );
 };
+
+/** Kit "Section Header": 20px medium title with 16px muted description. */
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  eyebrow?: string;
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <header className="mb-5 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h1 className="text-xl leading-7 text-ink">{title}</h1>
+        {description && (
+          <p className="max-w-3xl text-base leading-6 text-muted">
+            {description}
+          </p>
+        )}
+      </div>
+      {actions && actions}
+    </header>
+  );
+}
 
 export const WarningUI = ({ children }: { children: ReactNode }) => {
   return (

@@ -50,7 +50,6 @@ export type ResponseType<R> =
       ok: true;
       status: number;
       body: R;
-      qeitSid?: string;
     }
   | {
       ok: false;

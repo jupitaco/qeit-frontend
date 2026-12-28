@@ -35,8 +35,6 @@ export class Api {
   private static async getToken(): Promise<string | null> {
     const session = await getSession();
 
-    console.log("session", session);
-
     return session?.userData.qeitSid ?? null;
   }
 

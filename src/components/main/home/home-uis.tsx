@@ -20,11 +20,13 @@ import {
   Section,
   StatTile,
 } from "@/components/ui";
+import { useAuthContext } from "@/context/auth-context";
 import { criterionName } from "@/lib/assessment-context";
 import { formatDateTime, formatDecimal } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import type { DashboardCard, Full } from "@/lib/types";
 import { useCall } from "@/lib/use-api";
+import { FullAssessmentType, LeadCardType } from "@/types/assessments";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -58,20 +60,21 @@ type Card<K extends DashboardCard["kind"]> = Extract<
 export function LeadHome({
   card,
   full,
-  greeting,
 }: {
-  card: Card<"lead">;
-  full: Full | null;
-  greeting: string;
+  card: LeadCardType;
+  full?: FullAssessmentType;
 }) {
+  const { greeting } = useAuthContext();
   const t = useTranslations("home");
   const ts = useTranslations("status");
+
   const answered = card.progressByDimension.reduce((n, d) => n + d.answered, 0);
   const total = card.progressByDimension.reduce((n, d) => n + d.total, 0);
   const audit = useCall("listAudit", {
     query: { assessmentId: card.assessmentId, limit: 3 },
   });
   const base = `/assessments/${card.assessmentId}`;
+
   const attention = [
     card.openConflicts > 0 && {
       icon: AlertTriangle,
@@ -108,6 +111,7 @@ export function LeadHome({
     detail: string;
     href: string;
   }[];
+
   return (
     <>
       <PageHeader
@@ -176,6 +180,7 @@ export function LeadHome({
               </p>
             )}
           </Section>
+
           {full && (
             <DomainProgress
               full={full}
@@ -184,6 +189,7 @@ export function LeadHome({
             />
           )}
         </div>
+
         <div className="flex min-w-0 flex-col gap-4">
           {full && (
             <ReviewStatus

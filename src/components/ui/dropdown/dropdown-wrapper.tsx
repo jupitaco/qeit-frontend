@@ -9,13 +9,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown/dropdown-menu";
 import { cn } from "cn";
- import React from "react";
+import React from "react";
 
 export interface DropdownAction {
   label: string;
   icon?: React.ReactNode;
   onClick?: () => void;
-  variant?: "default" | "destructive";
+  variant?: "success" | "default" | "destructive" | "warning" | "info";
   disabled?: boolean;
   separator?: boolean;
 }
@@ -27,6 +27,7 @@ interface DropdownWrapperProps {
   align?: "start" | "center" | "end";
   side?: "top" | "right" | "bottom" | "left";
   className?: string;
+  itemClassName?: string;
   disabled?: boolean;
 }
 
@@ -37,6 +38,7 @@ const DropdownWrapper: React.FC<DropdownWrapperProps> = ({
   align = "center",
   side = "bottom",
   className,
+  itemClassName,
   disabled,
 }) => {
   return (
@@ -50,7 +52,7 @@ const DropdownWrapper: React.FC<DropdownWrapperProps> = ({
       <DropdownMenuContent
         align={align}
         side={side}
-        className={cn("flex flex-col", className)}
+        className={cn("flex flex-col divide-y divide-line", className)}
       >
         {label && <DropdownMenuLabel>{label}</DropdownMenuLabel>}
         {label && <DropdownMenuSeparator />}
@@ -61,7 +63,7 @@ const DropdownWrapper: React.FC<DropdownWrapperProps> = ({
               onClick={action.onClick}
               disabled={action.disabled}
               variant={action.variant}
-              className="cursor-pointer"
+              className={cn("cursor-pointer px-4", itemClassName)}
             >
               {action.icon && <span className="mr-2">{action.icon}</span>}
               {action.label}

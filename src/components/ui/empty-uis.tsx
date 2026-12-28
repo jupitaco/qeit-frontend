@@ -1,49 +1,75 @@
 "use client";
 
 import { cn } from "cn";
-import { AlertTriangle, OctagonAlert } from "lucide-react";
+import { AlertTriangle, LucideIcon, OctagonAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { ReactNode, SVGProps } from "react";
 import LogoutBtn from "../logout/logout-btn";
 import Button from "./button";
 
-export const EmptyState = ({
-  title,
-  subtitle,
-  className,
-  iconClassName,
-  icon,
-}: {
-  title?: string;
-  className?: string;
-  iconClassName?: string;
-  subtitle?: string;
-  icon?: ReactNode;
-}) => {
-  return (
-    <section
-      className={cn(
-        "flex flex-col items-center justify-center gap-5",
-        className,
-      )}
-    >
-      <div
-        className={cn(
-          "flex w-3/12 flex-col items-center justify-center",
-          iconClassName,
-        )}
-      >
-        {icon ? icon : <NotFound />}
-      </div>
+// export const EmptyState = ({
+//   title,
+//   subtitle,
+//   className,
+//   iconClassName,
+//   icon,
+// }: {
+//   title?: string;
+//   className?: string;
+//   iconClassName?: string;
+//   subtitle?: string;
+//   icon?: ReactNode;
+// }) => {
+//   return (
+//     <section
+//       className={cn(
+//         "flex flex-col items-center justify-center gap-5",
+//         className,
+//       )}
+//     >
+//       <div
+//         className={cn(
+//           "flex w-3/12 flex-col items-center justify-center",
+//           iconClassName,
+//         )}
+//       >
+//         {icon ? icon : <NotFound />}
+//       </div>
 
-      <div className="text-app w-full text-center">
-        {title && <h4>{title}</h4>}
-        {subtitle && <small className="text-body">{subtitle}</small>}
-      </div>
-    </section>
+//       <div className="text-app w-full text-center">
+//         {title && <h4>{title}</h4>}
+//         {subtitle && <small className="text-body">{subtitle}</small>}
+//       </div>
+//     </section>
+//   );
+// };
+
+export function EmptyState({
+  icon: Icon,
+  title,
+  body,
+  action,
+  heading: Heading = "p",
+}: {
+  icon: LucideIcon;
+  title: string;
+  body: string;
+  action?: ReactNode;
+  /** The element for the title: h1 when the empty state is the whole page. */
+  heading?: "h1" | "h2" | "p";
+}) {
+  return (
+    <div className="animate-in flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-white px-6 py-14 text-center">
+      <span className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-subtle text-primary">
+        <Icon size={22} />
+      </span>
+      <Heading className="mt-4 text-lg font-medium text-ink">{title}</Heading>
+      <p className="mt-1 max-w-md text-sm leading-6 text-muted">{body}</p>
+      {action && <div className="mt-5">{action}</div>}
+    </div>
   );
-};
+}
 
 export const ErrorMessage = ({
   message,
@@ -72,10 +98,14 @@ export const ErrorUI = ({
   className?: string;
 }) => {
   const isSessionExpired =
-    code === 401 && message?.includes("Session expired. Please log in again.");
+    code === 401 &&
+    message?.includes("Your session has ended. Please sign in again.");
   return (
     <div
-      className={`${className} rounded-card flex h-full w-full items-center justify-center py-9`}
+      className={cn(
+        "animate-in flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-white px-6 py-14 text-center",
+        className,
+      )}
     >
       <div className="mx-auto flex w-full max-w-80 flex-col items-center">
         {code === 500 ? (

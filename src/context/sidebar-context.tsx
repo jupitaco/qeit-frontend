@@ -53,7 +53,7 @@ const navigation: NavigationGroup[] = [
 
       {
         name: "assessment",
-        href: "/assessment",
+        href: "/assessments",
         icon: ClipboardCheck,
         roles: [],
       },

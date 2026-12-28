@@ -1,10 +1,13 @@
 "use client";
 import { LoginResponseType } from "@/types/auth";
+import { partOfDay } from "@/utils/helpers";
+import { useTranslations } from "next-intl";
 import { createContext, FC, ReactNode, useContext } from "react";
 
 // Define the type for context
 type AuthContextType = {
   currentUser: LoginResponseType;
+  greeting: string;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -13,7 +16,16 @@ export const AuthProvider: FC<{
   children: ReactNode;
   currentUser?: LoginResponseType;
 }> = ({ currentUser, children }) => {
+  const t = useTranslations("home");
+
+  const greeting = t(`greeting.${partOfDay()}`, {
+    name: String(
+      currentUser?.user.name.split(/\s+/)[0] ?? currentUser?.user.name,
+    ),
+  });
+
   const value: AuthContextType = {
+    greeting,
     currentUser: currentUser ?? ({} as LoginResponseType),
   };
 

@@ -29,7 +29,7 @@ import { AuthProvider } from "@/context/auth-context";
 import SidebarProvider from "@/context/sidebar-context";
 import { getSessionUser } from "@/services/session";
 
-export default async function AppLayout({
+export default async function MainLayout({
   children,
 }: {
   children: React.ReactNode;

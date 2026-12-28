@@ -5,21 +5,42 @@ import { ProgressBar, Section, Stepper } from "./ui";
 import { useActivityLabel } from "./audit-table";
 import { formatDateTime } from "@/lib/format";
 import type { Assessment, AuditEntry, Full } from "@/lib/types";
+import { FullAssessmentType } from "@/types/assessments";
 
 /** Progress by domain: criteria answered, of those in each domain (an interim update counts only its focus). */
-export function DomainProgress({ full, title, intro }: { full: Pick<Full, "library" | "responses" | "assessment">; title: string; intro: string }) {
+export function DomainProgress({
+  full,
+  title,
+  intro,
+}: {
+  full: Pick<FullAssessmentType, "library" | "responses" | "assessment">;
+  title: string;
+  intro: string;
+}) {
   const t = useTranslations("overview");
   const { library, responses, assessment } = full;
   const rows = useMemo(() => {
     const answered = new Set(responses.map((r) => r.criterionId));
-    const focus = assessment.interimFocus ? new Set(assessment.interimFocus.criterionIds) : null;
+    const focus = assessment.interimFocus
+      ? new Set(assessment.interimFocus.criterionIds)
+      : null;
     return [...library.domains]
       .sort((x, y) => x.order - y.order)
       .map((domain) => {
         const ids = library.dimensions
           .filter((d) => d.domain === domain.code)
-          .flatMap((d) => d.criteria.filter((c) => c.status !== "retired" && (!focus || focus.has(c.id))).map((c) => c.id));
-        return { domain, total: ids.length, answered: ids.filter((id) => answered.has(id)).length };
+          .flatMap((d) =>
+            d.criteria
+              .filter(
+                (c) => c.status !== "retired" && (!focus || focus.has(c.id)),
+              )
+              .map((c) => c.id),
+          );
+        return {
+          domain,
+          total: ids.length,
+          answered: ids.filter((id) => answered.has(id)).length,
+        };
       })
       .filter((row) => row.total > 0);
   }, [responses, library, assessment.interimFocus]);
@@ -27,7 +48,14 @@ export function DomainProgress({ full, title, intro }: { full: Pick<Full, "libra
     <Section title={title} description={intro} bodyClassName="p-0">
       <ul>
         {rows.map(({ domain, total, answered }) => (
-          <ProgressRow key={domain.code} code={domain.abbr || domain.code} name={domain.name} value={answered} total={total} label={t("ofTotal", { n: answered, total })} />
+          <ProgressRow
+            key={domain.code}
+            code={domain.abbr || domain.code}
+            name={domain.name}
+            value={answered}
+            total={total}
+            label={t("ofTotal", { n: answered, total })}
+          />
         ))}
       </ul>
     </Section>
@@ -35,7 +63,19 @@ export function DomainProgress({ full, title, intro }: { full: Pick<Full, "libra
 }
 
 /** One row of a progress list: a mono code, the name, a 200px bar and "6 of 8". */
-export function ProgressRow({ code, name, value, total, label }: { code: string; name: string; value: number; total: number; label: string }) {
+export function ProgressRow({
+  code,
+  name,
+  value,
+  total,
+  label,
+}: {
+  code: string;
+  name: string;
+  value: number;
+  total: number;
+  label: string;
+}) {
   return (
     <li className="flex items-center gap-4 border-b border-line px-4 py-2.5 last:border-0">
       <span className="w-12 shrink-0 font-mono text-xs text-muted">{code}</span>
@@ -43,13 +83,21 @@ export function ProgressRow({ code, name, value, total, label }: { code: string;
       <span className="hidden w-[200px] shrink-0 sm:block">
         <ProgressBar value={total ? (value / total) * 100 : 0} />
       </span>
-      <span className="w-14 shrink-0 text-right text-xs text-muted">{label}</span>
+      <span className="w-14 shrink-0 text-right text-xs text-muted">
+        {label}
+      </span>
     </li>
   );
 }
 
 /** Recent activity: what happened in 14px ink, then who and when in a muted 12px line, newest first. */
-export function ActivityList({ items, empty }: { items: AuditEntry[]; empty: string }) {
+export function ActivityList({
+  items,
+  empty,
+}: {
+  items: AuditEntry[];
+  empty: string;
+}) {
   const locale = useLocale();
   const label = useActivityLabel();
   if (!items.length) return <p className="text-sm text-muted">{empty}</p>;
@@ -68,9 +116,23 @@ export function ActivityList({ items, empty }: { items: AuditEntry[]; empty: str
 }
 
 /** Review status: a segmented bar and one fact per state, for the lead's overview. */
-export function ReviewStatus({ counts, total }: { counts: { approved: number; submitted: number; rejected: number; draft: number }; total: number }) {
+export function ReviewStatus({
+  counts,
+  total,
+}: {
+  counts: {
+    approved: number;
+    submitted: number;
+    rejected: number;
+    draft: number;
+  };
+  total: number;
+}) {
   const t = useTranslations("home");
-  const notStarted = Math.max(0, total - counts.approved - counts.submitted - counts.rejected - counts.draft);
+  const notStarted = Math.max(
+    0,
+    total - counts.approved - counts.submitted - counts.rejected - counts.draft,
+  );
   const parts: [string, number, string][] = [
     [t("review.approved"), counts.approved, "#8e9bc4"],
     [t("review.waiting"), counts.submitted, "#6876a8"],
@@ -79,16 +141,28 @@ export function ReviewStatus({ counts, total }: { counts: { approved: number; su
     [t("review.notStarted"), notStarted, "#dee0e5"],
   ];
   return (
-    <Section title={t("review.title")} description={t("review.intro", { count: total })}>
+    <Section
+      title={t("review.title")}
+      description={t("review.intro", { count: total })}
+    >
       <div className="flex flex-col gap-3">
         <div className="flex h-1.5 gap-0.5 overflow-hidden" aria-hidden>
-          {parts.filter(([, n]) => n > 0).map(([name, n, colour]) => (
-            <span key={name} className="h-full rounded-full" style={{ flexGrow: n, backgroundColor: colour }} />
-          ))}
+          {parts
+            .filter(([, n]) => n > 0)
+            .map(([name, n, colour]) => (
+              <span
+                key={name}
+                className="h-full rounded-full"
+                style={{ flexGrow: n, backgroundColor: colour }}
+              />
+            ))}
         </div>
         <dl className="flex flex-col gap-2">
           {parts.map(([name, n]) => (
-            <div key={name} className="flex flex-col gap-1 rounded-[var(--radius-control)] border border-line bg-white p-3">
+            <div
+              key={name}
+              className="flex flex-col gap-1 rounded-[var(--radius-control)] border border-line bg-white p-3"
+            >
               <dt className="text-xs leading-4 text-muted">{name}</dt>
               <dd className="text-sm font-medium leading-5 text-ink">{n}</dd>
             </div>
@@ -99,23 +173,57 @@ export function ReviewStatus({ counts, total }: { counts: { approved: number; su
   );
 }
 
-const STEPS = ["draft", "in_progress", "in_review", "validated", "signed", "closed"] as const;
+const STEPS = [
+  "draft",
+  "in_progress",
+  "in_review",
+  "validated",
+  "signed",
+  "closed",
+] as const;
 
 /** The cycle stepper in a white card; on phones "Step 2 of 6 · In progress" over a bar. */
-export function CycleStepper({ assessment: a }: { assessment: Pick<Assessment, "status" | "signoff"> }) {
+export function CycleStepper({
+  assessment: a,
+}: {
+  assessment: Pick<Assessment, "status" | "signoff">;
+}) {
   const t = useTranslations("overview");
-  const step = a.status === "draft" ? 0 : a.status === "in_progress" || a.status === "suspended" ? 1 : a.status === "in_review" ? 2 : a.status === "validated" ? (a.signoff ? 4 : 3) : 5;
+  const step =
+    a.status === "draft"
+      ? 0
+      : a.status === "in_progress" || a.status === "suspended"
+        ? 1
+        : a.status === "in_review"
+          ? 2
+          : a.status === "validated"
+            ? a.signoff
+              ? 4
+              : 3
+            : 5;
   return (
     <div className="rounded-[var(--radius-control)] border border-line bg-white px-4 py-3">
       <div className="hidden sm:block">
-        <Stepper steps={STEPS.map((s) => t(`steps.${s}`))} current={step} allDone={a.status === "closed"} label={t("stepsLabel")} />
+        <Stepper
+          steps={STEPS.map((s) => t(`steps.${s}`))}
+          current={step}
+          allDone={a.status === "closed"}
+          label={t("stepsLabel")}
+        />
       </div>
       <div className="flex flex-col gap-2 sm:hidden">
         <div className="flex items-center justify-between gap-2 text-sm">
-          <span className="font-medium text-ink">{t("stepOf", { n: step + 1, name: t(`steps.${STEPS[step]}`) })}</span>
+          <span className="font-medium text-ink">
+            {t("stepOf", { n: step + 1, name: t(`steps.${STEPS[step]}`) })}
+          </span>
           <span className="text-xs text-muted">{t("stepRange")}</span>
         </div>
-        <ProgressBar value={((step + (a.status === "closed" ? 1 : 0.5)) / STEPS.length) * 100} label={t("stepsLabel")} />
+        <ProgressBar
+          value={
+            ((step + (a.status === "closed" ? 1 : 0.5)) / STEPS.length) * 100
+          }
+          label={t("stepsLabel")}
+        />
       </div>
     </div>
   );

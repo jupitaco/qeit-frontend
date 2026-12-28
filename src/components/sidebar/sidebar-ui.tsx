@@ -115,7 +115,8 @@ export function AuthUserCard() {
           {
             label: t("changePassword"),
             onClick: () => push("/password"),
-            icon: <KeyRound size={16} className="text-muted" aria-hidden />,
+            icon: <KeyRound size={16} aria-hidden />,
+            variant: "default",
           },
           {
             label: tApp("signOut"),
@@ -124,6 +125,7 @@ export function AuthUserCard() {
             variant: "destructive",
           },
         ]}
+        itemClassName="py-3!"
       />
     </div>
   );

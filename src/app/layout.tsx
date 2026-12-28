@@ -39,7 +39,7 @@ export default async function RootLayout({
             <SessionProvider>{children}</SessionProvider>
           </Providers>
         </NextIntlClientProvider>
-        <Toaster position="top-right" className="font-sans!" />
+        <Toaster position="bottom-center" className="font-sans!" />
         <NextTopLoader showSpinner={false} />
       </body>
     </html>

@@ -4,30 +4,30 @@ type ToastType = "success" | "error" | "warning" | "info";
 
 const toastStyles = {
   success: {
-    color: "#fff",
-    background: "#10B981",
-    border: "1px solid #10B981",
+    color: "#101c34",
+    background: "#ffffff",
+    // border: "1px solid #101c34",
   },
   error: {
     color: "#fff",
     background: "#EF4444",
-    border: "1px solid #EF4444",
+    // border: "1px solid #EF4444",
   },
   warning: {
     color: "#fff",
     background: "#F59E0B",
-    border: "1px solid #F59E0B",
+    // border: "1px solid #F59E0B",
   },
   info: {
     color: "#fff",
     background: "#3B82F6",
-    border: "1px solid #3B82F6",
+    // border: "1px solid #3B82F6",
   },
 };
 
 export const showToast = (message: string, type: ToastType = "success") => {
   toast[type](message, {
-    style: toastStyles[type],
+    style: { ...toastStyles[type], boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)" },
   });
 };
 

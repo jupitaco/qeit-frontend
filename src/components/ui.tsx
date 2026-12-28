@@ -1128,8 +1128,8 @@ export function EmptyState({
   heading?: "h1" | "h2" | "p";
 }) {
   return (
-    <div className="animate-in flex flex-col items-center rounded-[var(--radius-control)] border border-dashed border-line-strong bg-white px-6 py-14 text-center">
-      <span className="grid h-12 w-12 place-items-center rounded-[var(--radius-control)] border border-line bg-subtle text-primary">
+    <div className="animate-in flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-white px-6 py-14 text-center">
+      <span className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-subtle text-primary">
         <Icon size={22} />
       </span>
       <Heading className="mt-4 text-lg font-medium text-ink">{title}</Heading>
