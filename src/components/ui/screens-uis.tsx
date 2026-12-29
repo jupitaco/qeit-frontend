@@ -1,8 +1,90 @@
 import { getUserInitials } from "@/utils/helpers";
 import { cn } from "cn";
-import { Info } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { ReactNode } from "react";
-import GoBackBtn from "./go-back-btn";
+import { ItemsType } from "./form/select/select-input";
+
+export function Section({
+  title,
+  description,
+  action,
+  children,
+  className,
+  bodyClassName,
+  variant = "card",
+}: {
+  title?: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  bodyClassName?: string;
+  variant?: "card" | "form";
+}) {
+  const header = Boolean(title || action);
+
+  if (variant === "form") {
+    return (
+      <section
+        className={cn(
+          "flex flex-col gap-1 rounded-xl border border-line bg-subtle p-1",
+          className,
+        )}
+      >
+        {header && (
+          <div className="flex items-center gap-3 px-2 py-1.5">
+            <div className="min-w-0 flex-1">
+              {title && <h2 className="text-lg leading-7 text-ink">{title}</h2>}
+              {description && (
+                <p className="text-sm text-muted">{description}</p>
+              )}
+            </div>
+            {action}
+          </div>
+        )}
+        <div
+          className={cn(
+            "flex-1 rounded-inner bg-white p-3",
+
+            bodyClassName,
+          )}
+        >
+          {children}
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section
+      className={cn(
+        "flex flex-col rounded-xl border border-line bg-white",
+        className,
+      )}
+    >
+      {header && (
+        <div className="flex min-h-13.5 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
+          <div className="min-w-0 flex-1">
+            {title && <h2 className="text-base leading-6 text-ink">{title}</h2>}
+            {description && (
+              <p className="text-sm leading-5 text-muted">{description}</p>
+            )}
+          </div>
+          {action}
+        </div>
+      )}
+      <div
+        className={cn(
+          "p-4",
+          header ? "rounded-b-xl" : "rounded-xl",
+          bodyClassName,
+        )}
+      >
+        {children}
+      </div>
+    </section>
+  );
+}
 
 export const IconWrapper = ({
   className,
@@ -139,39 +221,6 @@ export const ProgressRing = ({
   );
 };
 
-export const SectionHeader = ({
-  title,
-  subtext,
-  right,
-  goBack,
-  className,
-  wrapperClassName,
-}: {
-  title: string;
-  subtext?: string;
-  className?: string;
-  wrapperClassName?: string;
-  right?: ReactNode;
-  goBack?: boolean;
-}) => {
-  return (
-    <header
-      className={cn("flex flex-wrap  justify-between gap-3 ", wrapperClassName)}
-    >
-      {goBack && <GoBackBtn />}
-
-      <div className={cn("flex-1", className)}>
-        <h1 className="text-app text-base font-bold md:text-2xl">{title}</h1>
-        {subtext && <p className="text-body mt-1 text-sm">{subtext}</p>}
-      </div>
-
-      {
-        right ? right : <span className="size-10 shrink-0" /> // to create balanxce in the header layout
-      }
-    </header>
-  );
-};
-
 /** Kit "Section Header": 20px medium title with 16px muted description. */
 export function PageHeader({
   title,
@@ -193,7 +242,11 @@ export function PageHeader({
           </p>
         )}
       </div>
-      {actions && actions}
+      {actions && (
+        <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:flex-wrap *:w-full sm:*:w-auto">
+          {actions}
+        </div>
+      )}
     </header>
   );
 }
@@ -264,5 +317,103 @@ export function CountBadge({
     >
       {children}
     </span>
+  );
+}
+
+type CalloutTone = "info" | "success" | "amber" | "danger";
+const calloutTones: Record<CalloutTone, { box: string; icon: LucideIcon }> = {
+  info: { box: "border-[#d9def0] bg-primary-soft text-primary", icon: Info },
+  success: {
+    box: "border-[#cfe3d4] bg-[#eef7f0] text-[#2f6b3a]",
+    icon: CheckCircle2,
+  },
+  amber: {
+    box: "border-[#f0d9a8] bg-[#fff6e3] text-[#7a4f08]",
+    icon: AlertTriangle,
+  },
+  danger: {
+    box: "border-[#e5c3b9] bg-danger-soft text-[#8a3a28]",
+    icon: AlertTriangle,
+  },
+};
+
+/** Kit Callout: a tinted box with an 18px icon, an optional medium title, the body, and an optional action. */
+export function Callout({
+  tone = "info",
+  title,
+  children,
+  action,
+  icon,
+  className,
+}: {
+  tone?: CalloutTone;
+  title?: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+  icon?: LucideIcon;
+  className?: string;
+}) {
+  const Icon = icon ?? calloutTones[tone].icon;
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-3 rounded-xl border px-4 py-3 text-sm leading-6 sm:flex-row sm:items-start",
+        calloutTones[tone].box,
+        className,
+      )}
+    >
+      <div className="flex min-w-0 flex-1 gap-3">
+        <Icon size={18} className="mt-0.75 shrink-0" aria-hidden />
+        <div className="min-w-0 flex-1">
+          {title && <p className="font-medium">{title}</p>}
+          {children && <div>{children}</div>}
+        </div>
+      </div>
+      {action && <div className="shrink-0 sm:self-center">{action}</div>}
+    </div>
+  );
+}
+
+/**
+ * Kit segmented control. Works as a tab list: arrow keys, Home and End move between the
+ * options, and only the selected option is in the tab order.
+ */
+export function SegmentedTabs({
+  options,
+  basePath,
+  activeTab,
+}: {
+  options: ItemsType[];
+  basePath: string;
+  activeTab: string;
+}) {
+  const handleUrl = (tab: string) => {
+    const path = new URLSearchParams({ tab: tab });
+    return `${basePath}?${path.toString()}`;
+  };
+
+  return (
+    <nav
+      role="tablist"
+      className="inline-flex flex-wrap gap-0.5 rounded-xl border border-line bg-subtle p-0.5"
+    >
+      {options.map((option, index) => (
+        <Link
+          key={option.value}
+          role="tab"
+          aria-selected={activeTab === option.value}
+          tabIndex={activeTab === option.value ? 0 : -1}
+          href={handleUrl(option.value)}
+          className={cn(
+            "rounded-inner px-4 py-1.5 text-sm transition",
+            activeTab === option.value
+              ? "bg-white text-ink shadow-tab"
+              : "text-muted hover:text-ink",
+          )}
+        >
+          {option.label}
+        </Link>
+      ))}
+    </nav>
   );
 }

@@ -8,6 +8,7 @@ import { createContext, FC, ReactNode, useContext } from "react";
 type AuthContextType = {
   currentUser: LoginResponseType;
   greeting: string;
+  can: (permission: string) => boolean;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -27,6 +28,7 @@ export const AuthProvider: FC<{
   const value: AuthContextType = {
     greeting,
     currentUser: currentUser ?? ({} as LoginResponseType),
+    can: (p) => Boolean(currentUser?.systemPermissions.includes(p)),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

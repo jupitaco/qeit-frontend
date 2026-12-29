@@ -1,11 +1,9 @@
-import { ActivityItemType, SessionType } from "@/types/admin";
-import { AuthUserDataType } from "@/types/auth";
-
+import { AssessmentDetailsType } from "@/types/assessments";
 import { debouncer } from "@/utils/helpers";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 
-export type Assets = AuthUserDataType[];
+export type Assets = AssessmentDetailsType[];
 
 export type UsePaginateData = {
   totalCount: number;

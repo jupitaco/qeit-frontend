@@ -9,7 +9,7 @@ export default function NotFound() {
   const t = useTranslations("states");
   return (
     <AuthFrame title={t("notFoundTitle")} intro={t("notFoundBody")}>
-      <ButtonLink href="/" size="lg" block icon={Home}>
+      <ButtonLink href="/dashboard" size="lg" block icon={Home}>
         {t("toOverview")}
       </ButtonLink>
     </AuthFrame>

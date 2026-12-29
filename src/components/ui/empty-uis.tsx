@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ReactNode, SVGProps } from "react";
 import LogoutBtn from "../logout/logout-btn";
 import Button from "./button";
+import { ApiError } from "@/types/global";
 
 // export const EmptyState = ({
 //   title,
@@ -151,6 +152,57 @@ export function ErrorBox({
         <p>{message}</p>
       </div>
       {onRetry && <Button onClick={onRetry}>{t("retry")}</Button>}
+    </div>
+  );
+}
+
+/** Every per-item problem the server listed (422 validation and rule errors carry them in `details`). */
+export const problemsOf = (
+  error: unknown,
+): { criterionId?: string; code?: string; message: string }[] => {
+  const details = error instanceof ApiError ? error.details : null;
+  return Array.isArray(details)
+    ? (
+        details as { criterionId?: string; code?: string; message: string }[]
+      ).filter((d) => d && typeof d.message === "string")
+    : [];
+};
+
+export function ErrorLog({
+  error,
+  onRetry,
+}: {
+  error: Error | string | null;
+  onRetry?: () => void;
+}) {
+  const t = useTranslations("app");
+  if (!error) return null;
+  const message = typeof error === "string" ? error : error.message;
+  const problems =
+    typeof error === "string"
+      ? []
+      : problemsOf(error).filter((p) => p.message !== message);
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-3 rounded-[var(--radius-control)] border border-[#e5c3b9] bg-danger-soft p-3 text-sm text-[#8a3a28]"
+    >
+      <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p>{message}</p>
+        {problems.length > 0 && (
+          <ul className="mt-1 list-disc pl-5">
+            {problems.slice(0, 8).map((p, i) => (
+              <li key={i}>{p.message}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {onRetry && (
+        <Button size="sm" variant="secondary" onClick={onRetry}>
+          {t("retry")}
+        </Button>
+      )}
     </div>
   );
 }

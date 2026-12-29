@@ -1,27 +1,3 @@
-// "use client";
-// import { AppShell } from "@/components/app-shell";
-// import { useSession } from "@/lib/session";
-// import { ShellProvider } from "@/lib/shell";
-// import { ReactNode } from "react";
-
-// export default function AppLayout({ children }: { children: ReactNode }) {
-//   const { me, loading } = useSession();
-//   // if (loading || !me) return <PageLoading />;
-//   // // A one-time password must be changed first: the Access screen, without navigation.
-//   // if (me.user.mustChangePassword)
-//   //   return (
-//   //     <AuthFrame>
-//   //       <ChangePassword required />
-//   //     </AuthFrame>
-//   //   );
-
-//   return (
-//     <ShellProvider>
-//       <AppShell>{children}</AppShell>
-//     </ShellProvider>
-//   );
-// }
-
 import { Sidebar } from "@/components/sidebar/sidebar";
 import { MobileSidebar } from "@/components/sidebar/sidebar-wrapper";
 import { TopBar } from "@/components/topbar/topbar";

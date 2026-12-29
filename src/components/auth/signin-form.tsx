@@ -84,7 +84,7 @@ export function SignInForm() {
         error={errors.password?.message}
       />
 
-      <Button type="submit" iconRight={LogIn} isLoading={isPending}>
+      <Button type="submit" iconRight={LogIn} isLoading={isPending} size="lg">
         {t("signIn")}
       </Button>
       <p className="pt-1 text-center text-sm leading-5 text-primary">

@@ -1872,7 +1872,8 @@
       "review_authority": "Validates the assessment, approves the conclusions and signs off.",
       "supervisor": "Reads the results of the assessments you supervise.",
       "executive": "Reads the results and the executive summary.",
-      "participant": "Uploads your institution’s evidence when consent allows it."
+      "participant": "Uploads your institution’s evidence when consent allows it.",
+      "library_admin": "Loads and publishes versions of the criteria library, weight sets and scoring configurations, and sets the defaults for new assessments. Versions never change once loaded."
     },
     "guidesTitle": "Guides",
     "guidesIntro": "They ship with QEIT, in the release package.",

@@ -1,6 +1,5 @@
 import { Toaster } from "@/components/ui/sonner";
 import { Providers } from "@/context/providers";
-import { SessionProvider } from "@/lib/session";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
@@ -34,10 +33,7 @@ export default async function RootLayout({
           {t("skip")}
         </a>
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <Providers>
-            {/* {children} */}
-            <SessionProvider>{children}</SessionProvider>
-          </Providers>
+          <Providers>{children}</Providers>
         </NextIntlClientProvider>
         <Toaster position="bottom-center" className="font-sans!" />
         <NextTopLoader showSpinner={false} />

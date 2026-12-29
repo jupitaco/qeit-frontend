@@ -225,7 +225,7 @@ export async function updateSession(request: NextRequest) {
   // Authenticated users shouldn't be able to
   // access sign-in/sign-up pages.
   if (isAuthPage) {
-    return NextResponse.redirect(new URL("/", request.url));
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   // ----------------------------------------

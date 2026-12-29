@@ -5,9 +5,9 @@
   "license": "Apache-2.0",
   "description": "QEIT web application: the screens for assessors, reviewers and leaders, in English, French and Portuguese.",
   "scripts": {
-    "dev": "next dev --port 3000",
+    "dev": "next dev --port 3200",
     "build": "next build",
-    "start": "next start --port 3000",
+    "start": "next start --port 3200",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters && node scripts/check-route-coverage.mjs",
     "check:routes": "node scripts/check-route-coverage.mjs",

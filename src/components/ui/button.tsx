@@ -1,5 +1,4 @@
 import { cn } from "cn";
-import { LucideIcon } from "lucide-react";
 import Link, { LinkProps } from "next/link";
 import React, { ComponentPropsWithoutRef } from "react";
 import Spinner from "./skeleton/spinner";
@@ -19,14 +18,14 @@ const buttonVariants: Record<ButtonVariant, string> = {
   secondary: "bg-secondary text-white hover:opacity-90",
   danger: "bg-red-500 text-white hover:opacity-90 disabled:bg-red-500/40",
   outline:
-    "border border-grey-200 text-grey-900 bg-transparent hover:bg-grey-25",
+    "border border-line-strong bg-white shadow-press hover:bg-subtle text-ink bg-transparent hover:bg-grey-25",
   ghost: "text-grey-900 hover:bg-grey-25",
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "min-h-[36px] px-4 py-2 text-xs gap-1.5",
+  sm: "min-h-10 px-4 py-2 text-xs gap-1.5",
   md: "min-h-[42px] px-6 py-2.5 text-sm gap-2",
-  lg: "min-h-[48px] px-8 py-3 text-base gap-2.5",
+  lg: "min-h-12 px-8 py-3 text-base gap-2.5",
 };
 
 type BaseButtonProps = {
@@ -38,6 +37,7 @@ type BaseButtonProps = {
   isLoading?: boolean;
   contentClassName?: string;
   className?: string;
+  iconClassName?: string;
   children: React.ReactNode;
 };
 
@@ -56,7 +56,7 @@ export type ButtonProps = ButtonAsButton | ButtonAsLink;
 
 export function Button({
   variant = "primary",
-  size = "lg",
+  size = "sm",
   icon: Icon,
   iconRight: IconRight,
   block = false,
@@ -64,6 +64,7 @@ export function Button({
   contentClassName,
   className,
   children,
+  iconClassName,
   ...props
 }: ButtonProps) {
   const iconSize = size === "sm" ? 14 : size === "lg" ? 18 : 16;
@@ -71,7 +72,7 @@ export function Button({
   const isDisabled = "disabled" in props ? Boolean(props.disabled) : false;
 
   const combinedClasses = cn(
-    "inline-flex items-center justify-center rounded-[8px] font-medium tracking-[0.112px] whitespace-nowrap transition-all duration-150 ease-in-out",
+    "inline-flex items-center justify-center rounded-xl font-medium tracking-[0.112px] whitespace-nowrap transition-all duration-150 ease-in-out",
     buttonVariants[variant],
     buttonSizes[size],
     block ? "w-full shrink" : "shrink-0",
@@ -88,9 +89,13 @@ export function Button({
       )}
     >
       {isLoading && <Spinner />}
-      {!isLoading && Icon && <Icon size={iconSize} aria-hidden />}
+      {!isLoading && Icon && (
+        <Icon size={iconSize} aria-hidden className={iconClassName} />
+      )}
       {children}
-      {IconRight && <IconRight size={iconSize} aria-hidden />}
+      {IconRight && (
+        <IconRight size={iconSize} aria-hidden className={iconClassName} />
+      )}
     </span>
   );
 

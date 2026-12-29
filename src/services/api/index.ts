@@ -46,7 +46,7 @@ export class Api {
   > {
     const headers: Record<string, string> = {
       Accept: "application/json",
-      Origin: env.APP_ORIGIN ?? "http://localhost:3000",
+      Origin: env.APP_ORIGIN ?? "http://localhost:3200",
     };
 
     // Don't manually set Content-Type for FormData.

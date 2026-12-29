@@ -1,3 +1,15 @@
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details?: unknown,
+    public requestId?: string,
+  ) {
+    super(message);
+  }
+}
+
 export type QueryValueType =
   | string
   | number

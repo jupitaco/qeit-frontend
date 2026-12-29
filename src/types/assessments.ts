@@ -591,4 +591,10 @@ export type FullAssessmentType = {
   permissions: string[];
   score: AssessmentScore | null;
 };
+
 export type FullAssessmentResponse = StatusAndMessage & FullAssessmentType;
+
+export type GetAssessmentsResponse = StatusAndMessage & {
+  items: AssessmentDetailsType[];
+  nextCursor: string;
+};

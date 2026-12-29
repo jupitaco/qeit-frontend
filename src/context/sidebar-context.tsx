@@ -46,7 +46,7 @@ const navigation: NavigationGroup[] = [
     navList: [
       {
         name: "overview",
-        href: "/",
+        href: "/dashboard",
         icon: LayoutDashboard,
         roles: [],
       },
@@ -96,7 +96,7 @@ const navigation: NavigationGroup[] = [
       },
       {
         name: "configuration",
-        href: "/configuration",
+        href: "/configurations",
         icon: SlidersHorizontal,
         roles: [],
       },
