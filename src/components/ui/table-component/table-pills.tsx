@@ -123,10 +123,12 @@ export function StatusBadge({
   icon: Icon,
   status,
   className,
+  value,
 }: {
   tone?: BadgeTone;
   icon?: LucideIcon;
   status: string;
+  value?: string;
   className?: string;
 }) {
   const getStatusColors = (status: string) => {
@@ -179,17 +181,16 @@ export function StatusBadge({
         "draft",
         "pending",
         "processing",
-        "annual pro",
+        "demo",
         "draft",
-        "merchant confirmation",
-        "created",
+        "placeholder",
         "warning",
       ].some((s) => statusLower.includes(s))
     ) {
       return badgeTones["warning"];
     }
 
-    if (["routing"].some((s) => statusLower.includes(s))) {
+    if (["routing", "default"].some((s) => statusLower.includes(s))) {
       return badgeTones["primary"];
     }
 
@@ -203,7 +204,7 @@ export function StatusBadge({
       className={cn(
         "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-line px-2 text-xs whitespace-nowrap",
         isNeutral ? "bg-ink-50" : "bg-white",
-        isNeutral ? "text-ink-50" : getStatusColors(status).text,
+        getStatusColors(status).text,
         className,
       )}
     >
@@ -217,7 +218,7 @@ export function StatusBadge({
           />
         )
       )}
-      {status}
+      {value ? value : status}
     </span>
   );
 }

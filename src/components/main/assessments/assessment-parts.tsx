@@ -1,11 +1,11 @@
 "use client";
-import { useMemo } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { ProgressBar, Section, Stepper } from "./ui";
-import { useActivityLabel } from "./audit-table";
 import { formatDateTime } from "@/lib/format";
-import type { Assessment, AuditEntry, Full } from "@/lib/types";
-import { FullAssessmentType } from "@/types/assessments";
+import { AuditType } from "@/types/admin";
+import { AssessmentDetailsType, FullAssessmentType } from "@/types/assessments";
+import { useLocale, useTranslations } from "next-intl";
+import { useMemo } from "react";
+import { useActivityLabel } from "../../audit-table";
+import { ProgressBar, Section, Stepper } from "../../ui/screens-uis";
 
 /** Progress by domain: criteria answered, of those in each domain (an interim update counts only its focus). */
 export function DomainProgress({
@@ -80,7 +80,7 @@ export function ProgressRow({
     <li className="flex items-center gap-4 border-b border-line px-4 py-2.5 last:border-0">
       <span className="w-12 shrink-0 font-mono text-xs text-muted">{code}</span>
       <span className="min-w-0 flex-1 text-sm leading-5 text-ink">{name}</span>
-      <span className="hidden w-[200px] shrink-0 sm:block">
+      <span className="hidden w-50 shrink-0 sm:block">
         <ProgressBar value={total ? (value / total) * 100 : 0} />
       </span>
       <span className="w-14 shrink-0 text-right text-xs text-muted">
@@ -95,7 +95,7 @@ export function ActivityList({
   items,
   empty,
 }: {
-  items: AuditEntry[];
+  items: AuditType[];
   empty: string;
 }) {
   const locale = useLocale();
@@ -186,7 +186,7 @@ const STEPS = [
 export function CycleStepper({
   assessment: a,
 }: {
-  assessment: Pick<Assessment, "status" | "signoff">;
+  assessment: Pick<AssessmentDetailsType, "status" | "signoff">;
 }) {
   const t = useTranslations("overview");
   const step =
@@ -202,7 +202,7 @@ export function CycleStepper({
               : 3
             : 5;
   return (
-    <div className="rounded-[var(--radius-control)] border border-line bg-white px-4 py-3">
+    <div className="rounded-xl border border-line bg-white px-4 py-3">
       <div className="hidden sm:block">
         <Stepper
           steps={STEPS.map((s) => t(`steps.${s}`))}

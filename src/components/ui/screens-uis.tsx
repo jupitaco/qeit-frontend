@@ -1,6 +1,12 @@
 import { getUserInitials } from "@/utils/helpers";
 import { cn } from "cn";
-import { AlertTriangle, CheckCircle2, Info, LucideIcon } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Info,
+  LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { ReactNode } from "react";
 import { ItemsType } from "./form/select/select-input";
@@ -101,54 +107,6 @@ export const IconWrapper = ({
       )}
     >
       {children}
-    </div>
-  );
-};
-
-/**
- * Track + fill meter. `value`/`max` are clamped to a 0–100% width, so callers
- * can pass raw amounts (e.g. paid / total) instead of pre-computing a percent.
- */
-export const ProgressBar = ({
-  value,
-  max = 100,
-  className,
-  trackClassName,
-  indicatorClassName,
-  label,
-}: {
-  value: number;
-  max?: number;
-  className?: string;
-  trackClassName?: string;
-  indicatorClassName?: string;
-  /** Rendered above the track, e.g. "₦35,000 of ₦70,000". */
-  label?: ReactNode;
-}) => {
-  const percent = max > 0 ? Math.min(Math.max((value / max) * 100, 0), 100) : 0;
-
-  return (
-    <div className={cn("w-full", className)}>
-      {label}
-
-      <div
-        role="progressbar"
-        aria-valuenow={value}
-        aria-valuemin={0}
-        aria-valuemax={max}
-        className={cn(
-          "bg-water dark:bg-overlay h-2 w-full overflow-hidden rounded-full",
-          trackClassName,
-        )}
-      >
-        <div
-          style={{ width: `${percent}%` }}
-          className={cn(
-            "bg-brand-500 h-full rounded-full transition-[width] duration-300",
-            indicatorClassName,
-          )}
-        />
-      </div>
     </div>
   );
 };
@@ -415,5 +373,123 @@ export function SegmentedTabs({
         </Link>
       ))}
     </nav>
+  );
+}
+
+export function ProgressBar({
+  value,
+  tone = "primary",
+  label,
+}: {
+  value: number;
+  tone?: "primary" | "accent";
+  /** Read by screen readers; without it the bar is decorative (the value is shown as text). */
+  label?: string;
+}) {
+  const clamped = Math.round(Math.max(0, Math.min(100, value)));
+  return (
+    <div
+      className="h-1.5 overflow-hidden rounded-full bg-[#e8eaf0]"
+      {...(label
+        ? {
+            role: "progressbar",
+            "aria-label": label,
+            "aria-valuenow": clamped,
+            "aria-valuemin": 0,
+            "aria-valuemax": 100,
+          }
+        : { "aria-hidden": true })}
+    >
+      <div
+        className={cn(
+          "h-full rounded-full transition-all",
+          tone === "primary" ? "bg-primary" : "bg-iqas-amber",
+        )}
+        style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
+      />
+    </div>
+  );
+}
+
+/** The cycle stepper: six stages on a subtle track; done stages show a check, the current one is amber and white. */
+export function Stepper({
+  steps,
+  current,
+  label,
+  allDone,
+}: {
+  steps: string[];
+  current: number;
+  label: string;
+  allDone?: boolean;
+}) {
+  return (
+    <ol
+      aria-label={label}
+      className="grid grid-cols-3 gap-1 rounded-xl bg-subtle p-1 md:grid-cols-6"
+    >
+      {steps.map((step, index) => {
+        const done = index < current || (allDone && index === current);
+        const now = index === current;
+        return (
+          <li
+            key={step}
+            aria-current={now ? "step" : undefined}
+            className={cn(
+              "flex min-w-0 items-center gap-2 rounded-inner px-2.5 py-2",
+              now && "bg-white shadow-[0_1px_2px_rgba(20,28,56,0.08)]",
+            )}
+          >
+            <span
+              className={cn(
+                "grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-medium",
+                done
+                  ? "bg-primary text-white"
+                  : now
+                    ? "bg-iqas-amber text-iqas-deep"
+                    : "border border-line bg-white text-muted",
+              )}
+            >
+              {done ? (
+                <Check size={13} strokeWidth={2.5} aria-hidden />
+              ) : (
+                index + 1
+              )}
+            </span>
+            <span
+              className={cn(
+                "truncate text-sm leading-5",
+                done || now ? "font-medium text-ink" : "text-muted",
+              )}
+            >
+              {step}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** A callout in the kit's tones: info (primary), warn (amber) and ok (success). */
+export function Notice({
+  tone = "info",
+  title,
+  children,
+  action,
+}: {
+  tone?: "info" | "warn" | "ok";
+  title?: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <Callout
+      tone={tone === "warn" ? "amber" : tone === "ok" ? "success" : "info"}
+      title={title}
+      action={action}
+    >
+      {children}
+    </Callout>
   );
 }

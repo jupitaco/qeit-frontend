@@ -3,7 +3,7 @@ import {
   ActivityList,
   DomainProgress,
   ReviewStatus,
-} from "@/components/assessment-parts";
+} from "@/components/main/assessments/assessment-parts";
 
 import { ButtonLink, PageHeader, Section, StatTile } from "@/components/ui";
 import { useAuthContext } from "@/context/auth-context";

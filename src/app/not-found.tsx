@@ -1,6 +1,6 @@
 "use client";
 import { AuthFrame } from "@/components/auth/auth-frame";
-import { ButtonLink } from "@/components/ui";
+import Button from "@/components/ui/button";
 import { Home } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -9,9 +9,9 @@ export default function NotFound() {
   const t = useTranslations("states");
   return (
     <AuthFrame title={t("notFoundTitle")} intro={t("notFoundBody")}>
-      <ButtonLink href="/dashboard" size="lg" block icon={Home}>
+      <Button href="/dashboard" size="lg" block icon={Home}>
         {t("toOverview")}
-      </ButtonLink>
+      </Button>
     </AuthFrame>
   );
 }

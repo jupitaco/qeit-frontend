@@ -251,6 +251,20 @@ export type CriterionIndicatorType = {
   requiredCuts: string[];
 };
 
+export type CriterionEvidenceExampleType = {
+  evidenceClass: "documented" | "independently_verified" | (string & {});
+  text: string;
+};
+
+export type CriterionRequirementStepType = {
+  index: number;
+  text: string;
+};
+
+export type CriterionRubricType = {
+  [key: string]: string;
+};
+
 export type LibraryCriterionType = {
   id: string;
   order: number;
@@ -263,15 +277,9 @@ export type LibraryCriterionType = {
   bestPractices: string;
   recommendedStandards: string;
   evidencePrompt: string;
-  evidenceExamples: {
-    evidenceClass: string;
-    text: string;
-  }[];
-  requirementSteps: {
-    index: number;
-    text: string;
-  }[];
-  rubric: Record<string, string>;
+  evidenceExamples: CriterionEvidenceExampleType[];
+  requirementSteps: CriterionRequirementStepType[];
+  rubric: CriterionRubricType;
   minimumLevel: number;
   indicators: CriterionIndicatorType[];
   frameworkMappings: string[];

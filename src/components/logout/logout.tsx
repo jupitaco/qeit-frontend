@@ -11,7 +11,7 @@ import {
 } from "../ui/modals/dialog";
 
 import { useModalContext } from "@/context/modal-context";
-import { Button } from "../ui";
+import Button from "../ui/button";
 import LogoutBtn from "./logout-btn";
 
 const Logout = () => {

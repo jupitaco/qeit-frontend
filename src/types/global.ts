@@ -61,3 +61,12 @@ export type PagesSearchParams = {
 export type SearchParams = {
   searchParams: Promise<PagesSearchParams>;
 };
+
+export type LanguageType = "en" | "fr" | "pt";
+
+export type RouteContextParams = {
+  params: Promise<{
+    id: string;
+    code: string;
+  }>;
+};

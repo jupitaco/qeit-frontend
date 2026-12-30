@@ -19,7 +19,7 @@ const buttonVariants: Record<ButtonVariant, string> = {
   danger: "bg-red-500 text-white hover:opacity-90 disabled:bg-red-500/40",
   outline:
     "border border-line-strong bg-white shadow-press hover:bg-subtle text-ink bg-transparent hover:bg-grey-25",
-  ghost: "text-grey-900 hover:bg-grey-25",
+  ghost: "text-ink hover:bg-subtle disabled:text-faint",
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
