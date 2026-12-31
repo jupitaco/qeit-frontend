@@ -14,6 +14,7 @@ type IModal = {
   titleClass: string;
   headerClass: string;
   wrapperClass: string;
+  modalContentClass: string;
   id: string;
   icon: ReactNode;
   title: string;
@@ -31,6 +32,7 @@ const ModalWrapper = ({
   children,
   headerClass,
   wrapperClass,
+  modalContentClass,
 }: Partial<IModal>) => {
   const { closeModal, isOpen } = useModalContext();
 
@@ -41,12 +43,10 @@ const ModalWrapper = ({
         onOpenChange={(isOpen: boolean) => !isOpen && closeModal(String(id))}
       >
         <DialogContent
-          className={cn("border-0! bg-white px-0 sm:max-w-100.5", wrapperClass)}
+          className={cn("border-0! bg-white px-0 sm:max-w-lg", wrapperClass)}
         >
-          {icon}
-
           <DialogHeader
-            className={cn("border-b border-Line pb-4 px-4", headerClass)}
+            className={cn("border-b border-line pb-4 px-4", headerClass)}
           >
             <DialogTitle className={titleClass}>{title}</DialogTitle>
             <DialogDescription className={subtitleClass}>
@@ -54,7 +54,7 @@ const ModalWrapper = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="px-4">{children}</div>
+          <div className={cn("px-4", modalContentClass)}>{children}</div>
         </DialogContent>
       </Dialog>
     </div>

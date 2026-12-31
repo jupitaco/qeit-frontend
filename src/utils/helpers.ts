@@ -374,3 +374,15 @@ export const partOfDay = () => {
   const hour = new Date().getHours();
   return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
 };
+
+/** A decimal string from the API ("62.5") in the reader's language; "—" when absent. */
+export const formatDecimal = (
+  value: string | number | null | undefined,
+  locale: string,
+  digits = 2,
+) =>
+  value === null || value === undefined || value === ""
+    ? "—"
+    : new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(
+        Number(value),
+      );

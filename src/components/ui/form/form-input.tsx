@@ -99,7 +99,7 @@ const FormInput = ({
     compact ? "h-10 text-sm" : "h-12 text-base";
 
   return (
-    <div className={`${error ? "" : ""} ${className}`}>
+    <div className={cn("", className)}>
       {type !== "checkbox" && type !== "radio" && label && (
         <label
           htmlFor={id}
@@ -115,7 +115,11 @@ const FormInput = ({
           name={name}
           rows={6}
           onChange={onChange}
-          className={cn("form-controls", error ? "errors" : "", inputClassName)}
+          className={cn(
+            "form-controls mt-3",
+            error ? "errors" : "",
+            inputClassName,
+          )}
           placeholder={placeholder}
           disabled={disabled}
           value={value}
@@ -135,7 +139,7 @@ const FormInput = ({
           search={searchable}
         />
       ) : type === "checkbox" || type === "radio" ? (
-        <>
+        <div className="flex items-center gap-2">
           <Checkbox
             id={id}
             name={name}
@@ -149,11 +153,11 @@ const FormInput = ({
             {label}
             {""}
           </label>
-        </>
+        </div>
       ) : type === "password" ? (
         <div
           className={cn(
-            "form-controls",
+            "form-controls mt-1",
             compact ? controlSize(true) : controlSize(false),
             error ? "errors" : "",
             inputClassName,
@@ -186,7 +190,7 @@ const FormInput = ({
       ) : (
         <div
           className={cn(
-            "form-controls",
+            "form-controls mt-1",
             compact ? controlSize(true) : controlSize(false),
             error ? "errors" : "",
             inputClassName,

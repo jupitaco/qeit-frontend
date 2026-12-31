@@ -1,11 +1,12 @@
 import { PagesSearchParams } from "@/types/global";
-import { ConfigHeader } from "./config-parts";
-import Crosswalk from "./crosswalk";
-import Principles from "./principles";
-import ReportCatalogue from "./report-catalogue";
-import ScoringRules from "./scoring-rules";
-import Versions from "./versions";
-import WeightSets from "./weight-sets";
+import Versions, {
+  Crosswalk,
+  Principles,
+  ReportCatalogue,
+  ScoringRules,
+  WeightSets,
+} from "./libraries";
+import { ConfigHeader } from "./version-parts";
 
 export default function LibraryPage({ params }: { params: PagesSearchParams }) {
   const activeTab = params?.tab ?? "versions";

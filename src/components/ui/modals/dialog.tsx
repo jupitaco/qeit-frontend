@@ -61,10 +61,10 @@ function DialogContent({
           <DialogPrimitive.Close
             data-slot="dialog-close"
             render={
-              <button className="absolute top-2 right-2 size-10 rounded-full bg-grey-50 flex items-center justify-center text-grey-700" />
+              <span className="absolute top-2 right-2 size-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-600" />
             }
           >
-            <X />
+            <X size={20} />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}

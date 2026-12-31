@@ -1,8 +1,13 @@
+import { ReportCatalogueFormInput } from "@/schemas/auth.schema";
 import type {
   AuditResponse,
-  DimensionbyCodeResponse,
+  DimensionByCodeResponse,
   LibraryVersionListResponse,
   LibraryVersionResponse,
+  PrincipleResponse,
+  ReportCatalogueResponse,
+  ScoringRulesResponse,
+  WeightSetResponse,
 } from "@/types/admin";
 import type { LanguageType } from "@/types/global";
 import { buildQueryParams } from "@/utils/helpers";
@@ -38,8 +43,55 @@ export async function getLibraryVersionByIdAndCodeApi(
   code: string,
   lang: LanguageType,
 ) {
-  return Api.get<DimensionbyCodeResponse>(
+  return Api.get<DimensionByCodeResponse>(
     `/library/versions/${id}/dimensions/${code}?lang=${lang}`,
+    {
+      auth: true,
+    },
+  );
+}
+
+export async function getLibraryWeightSetApi() {
+  return Api.get<WeightSetResponse>(`/library/weight-sets`, {
+    auth: true,
+  });
+}
+
+export async function getScoringRulesApi() {
+  return Api.get<ScoringRulesResponse>(`/library/scoring-configs`, {
+    auth: true,
+  });
+}
+
+export async function getPrinciplesApi() {
+  return Api.get<PrincipleResponse>(`/library/principles`, {
+    auth: true,
+  });
+}
+
+export async function getReportCatalogueApi() {
+  return Api.get<ReportCatalogueResponse>(`/report-catalog`, {
+    auth: true,
+  });
+}
+
+export async function createReportApi(body: ReportCatalogueFormInput) {
+  return Api.post<ReportCatalogueFormInput, ReportCatalogueResponse>(
+    `/report-catalog`,
+    body,
+    {
+      auth: true,
+    },
+  );
+}
+
+export async function updateReportApi(
+  reportId: string,
+  body: ReportCatalogueFormInput,
+) {
+  return Api.patch<ReportCatalogueFormInput, ReportCatalogueResponse>(
+    `/report-catalog/${reportId}`,
+    body,
     {
       auth: true,
     },

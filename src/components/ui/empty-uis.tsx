@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError } from "@/types/global";
 import { cn } from "cn";
 import { AlertTriangle, LucideIcon, OctagonAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -7,7 +8,6 @@ import { useRouter } from "next/navigation";
 import { ReactNode, SVGProps } from "react";
 import LogoutBtn from "../logout/logout-btn";
 import Button from "./button";
-import { ApiError } from "@/types/global";
 
 // export const EmptyState = ({
 //   title,
@@ -53,7 +53,7 @@ export function EmptyState({
   action,
   heading: Heading = "p",
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   title: string;
   body: string;
   action?: ReactNode;
@@ -62,9 +62,11 @@ export function EmptyState({
 }) {
   return (
     <div className="animate-in flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-white px-6 py-14 text-center">
-      <span className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-subtle text-primary">
-        <Icon size={22} />
-      </span>
+      {Icon && (
+        <span className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-subtle text-primary">
+          <Icon size={22} />
+        </span>
+      )}
       <Heading className="mt-4 text-lg font-medium text-ink">{title}</Heading>
       <p className="mt-1 max-w-md text-sm leading-6 text-muted">{body}</p>
       {action && <div className="mt-5">{action}</div>}

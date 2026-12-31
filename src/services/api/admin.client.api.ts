@@ -1,4 +1,4 @@
-import type { DimensionbyCodeType, LibraryVersionType } from "@/types/admin";
+import type { DimensionByCodeType, LibraryVersionType } from "@/types/admin";
 
 export const getLibraryVersionById = async (id: string, lang: string) => {
   const res = await fetch(`/api/config/library/${id}?lang=${lang}`);
@@ -23,5 +23,5 @@ export const getLibraryVersionDimensionByCode = async (
   if ("error" in result) {
     throw new Error(result.error);
   }
-  return result.data as DimensionbyCodeType;
+  return result.data as DimensionByCodeType;
 };

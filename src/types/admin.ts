@@ -147,7 +147,7 @@ export type DimensionCriterionType = {
   evidencePrompt: string;
 };
 
-export type DimensionbyCodeType = {
+export type DimensionByCodeType = {
   code: string;
   domain: string;
   order: number;
@@ -162,4 +162,116 @@ export type DimensionbyCodeType = {
   criteria: LibraryCriterionType[];
 };
 
-export type DimensionbyCodeResponse = StatusAndMessage & DimensionbyCodeType;
+export type DimensionByCodeResponse = StatusAndMessage & DimensionByCodeType;
+
+export type WeightSetType = {
+  id: string;
+  key: string;
+  version: string;
+  isDefault: boolean;
+  libraryKey: string;
+  description: string;
+  contentHash: string;
+  weights: Record<string, number>;
+};
+
+export type WeightSetResponse = StatusAndMessage & { items: WeightSetType[] };
+
+export type ScoringRulesType = {
+  id: string;
+  key: string;
+  version: string;
+  isDefault: boolean;
+  contentHash: string;
+  status: string;
+  description: string;
+  config: {
+    key: string;
+    bands: {
+      key: string;
+      min: string;
+    }[];
+    floor: {
+      mode: string;
+      maxLevelsAboveFloor: number;
+    };
+    status: string;
+    version: string;
+    capBasis: string;
+    priority: {
+      formula: string;
+      gapBase: number;
+      gateBoost: string;
+    };
+    rounding: {
+      rule: string;
+      levelDecimals: number;
+      scoreDecimals: number;
+    };
+    composite: {
+      mode: string;
+      excludeNotRated: boolean;
+    };
+    isDefault: boolean;
+    ruleOrder: string[];
+    evenMedian: string;
+    description: string;
+    materiality: {
+      mode: string;
+      minShare: number | null;
+    };
+    coreFallback: string;
+    evidenceCaps: {
+      documented: number;
+      self_declared: number;
+      independently_verified: number;
+      operationally_evidenced: number;
+    };
+    levelToScore: {
+      mode: string;
+      points: Record<string, string>;
+    };
+    redFlagEffect: string;
+    noEvidencePolicy: string;
+    dimensionConfidence: string;
+    qualQuantCombination: string;
+    qualitativeCategoryLevels: {
+      observed: number;
+      not_observed: number;
+      partly_observed: number;
+      broadly_observed: number;
+    };
+  };
+};
+
+export type ScoringRulesResponse = StatusAndMessage & {
+  items: ScoringRulesType[];
+};
+
+export type PrincipleType = {
+  number: number;
+  label: string;
+  statements: {
+    code: string;
+    assertionId: string;
+    statement: string;
+  }[];
+};
+
+export type PrincipleResponse = StatusAndMessage & {
+  items: PrincipleType[];
+};
+
+export type ReportCatalogueType = {
+  id: string;
+  name: string;
+  description: string;
+  frameworks: string[];
+  dimensionCodes: [];
+  active: boolean;
+  createdAt: string;
+};
+
+export type ReportCatalogueResponse = StatusAndMessage & {
+  items: ReportCatalogueType[];
+};

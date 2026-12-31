@@ -63,7 +63,7 @@
 
 .xcustom-scrollbar::-webkit-scrollbar {
   width: 0.375rem;
-  height: 0.3rem;
+  height: 0.46em;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
@@ -388,7 +388,7 @@ table.qt tbody tr > :last-child {
 }
 
 @utility form-controls {
-  @apply w-full rounded-xl border border-line bg-white text-ink placeholder:text-placeholder outline-none transition focus:border-primary flex items-center gap-2  px-3  focus-within:border-primary;
+  @apply w-full rounded-xl border border-line bg-white text-ink placeholder:text-placeholder placeholder:text-xs outline-none transition focus:border-primary flex items-center gap-2  px-3  focus-within:border-primary;
 }
 
 .errors {

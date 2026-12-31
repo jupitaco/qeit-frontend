@@ -31,19 +31,7 @@ export const signinAction = actionClient
     };
   });
 
-export const logoutAction = actionClient.action(async () => {
-  const rsp = await logoutApi();
-
+export const logoutAction = async () => {
+  await logoutApi();
   await clearAuthCookies();
-
-  if (!rsp.ok) {
-    returnAppError({
-      statusCode: rsp.body.code,
-      message: rsp.body.message,
-    });
-  }
-
-  return {
-    message: rsp.body.message ?? "Signed out successfully",
-  };
-});
+};
